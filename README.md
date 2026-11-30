@@ -159,6 +159,8 @@ The existing color picker and width slider change a selected pen stroke or shape
 Select. A continuous adjustment commits one undoable edit. For text, choose **Edit**, press Enter,
 or double-click to use the existing rich-text editor. The brush controls are disabled for text in
 Select; text formatting stays in its editor. Finishing or cancelling the editor returns to Select.
+The editor opens in place: the text shows at its board position and size at any zoom, over the
+paper and anything beneath it, inside a thin dashed outline, so what you type is what stays.
 
 Partial erasing stays with each pen stroke when it moves. Erasing after movement also follows the
 stroke on later moves; other strokes are not affected by that object's masks. Picking tests nearby

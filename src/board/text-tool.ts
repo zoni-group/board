@@ -2,7 +2,14 @@ import { t, getLang } from '../i18n.ts';
 import { isDarkTheme, onThemeChange } from './theme.ts';
 import { cloneTextObject, isEmptyText } from './model.ts';
 import type { BoardCommand, Point, TextObject } from './model.ts';
-import { cachedTextLayout, containsPoint, intersectsText, layoutText } from './text-layout.ts';
+import {
+  DEFAULT_TEXT_SIZE,
+  TEXT_FONT,
+  cachedTextLayout,
+  containsPoint,
+  intersectsText,
+  layoutText,
+} from './text-layout.ts';
 import { boundsIntersect, screenToWorld, visibleBounds, worldToScreen } from './viewport.ts';
 import type { BoardViewport } from './viewport.ts';
 import { panelArea } from './screen-layout.ts';
@@ -35,6 +42,8 @@ export interface TextDraftStore {
   save(draft: TextDraft): void;
   clear(token: string): void;
 }
+/** Padding of `.board-text-editor-body` (board.less), around the text's outline. */
+const EDITOR_PAD = 3;
 let editorModule: Promise<typeof import('./text-editor.ts')> | undefined;
 function loadEditor() {
   return (editorModule ??= import('./text-editor.ts').catch((error) => {
@@ -123,28 +132,56 @@ export function createTextTool(options: TextToolOptions) {
     const { bounds } = layoutText(context, object);
     const rect = canvas.getBoundingClientRect();
     const area = panelArea();
-    const minimumWidth = Math.min(340, area.width);
-    // Empty text has only caret-sized bounds; fit its hint inside the editor, including borders.
-    const contentWidth = isEmptyText(object)
-      ? minimumWidth - 2
-      : Math.min(bounds.width + 2, area.width);
-    const width = Math.max(minimumWidth, contentWidth);
-    host.style.width = `${width}px`;
+    const view = options.getViewport();
+    // The content shows the text in place and at board scale (CSS zoom), so the sizes it
+    // receives are in board units; the box around it is in screen pixels.
+    const zoom = view.zoom;
+    const style = session.element.style;
+    const content = session.element.shadowRoot?.querySelector<HTMLElement>('[part~="content"]');
+    // Empty text is as wide as its hint, so typing the first letter does not move the box.
+    const textWidth = isEmptyText(object)
+      ? placeholderWidth(content?.getAttribute('data-placeholder') ?? '')
+      : bounds.width;
+    const contentWidth = Math.min(Math.max(24, textWidth) * zoom + 2, area.width);
+    const width = Math.max(Math.min(340, area.width), contentWidth);
+    const anchor = worldToScreen(object.position, view, rect);
+    const anchorX = rect.left + anchor.x,
+      anchorY = rect.top + anchor.y;
+    const left = Math.max(area.left, Math.min(anchorX, area.right - width));
+    // When the toolbar has to shift to fit, the text keeps its own place below it.
+    const indent = Math.max(0, Math.min(anchorX - left, width - contentWidth));
+    // The body's padding (EDITOR_PAD) frames the outline; the text still starts at `left`.
+    host.style.width = `${width + 2 * EDITOR_PAD}px`;
     host.style.maxHeight = `${area.height}px`;
-    session.element.style.setProperty('--board-text-width', `${Math.max(24, contentWidth)}px`);
+    host.style.left = `${left - EDITOR_PAD}px`;
+    style.setProperty('--board-text-zoom', String(zoom));
+    style.setProperty('--board-text-width', `${contentWidth / zoom}px`);
+    style.setProperty('--board-text-max-width', `${(width - indent) / zoom}px`);
+    style.setProperty('--board-text-indent', `${indent / zoom}px`);
     const toolbar = session.element.shadowRoot?.querySelector<HTMLElement>(
       '[part~="plugin-container-top"]'
     );
     const toolbarHeight = toolbar?.getBoundingClientRect().height ?? 48;
     const actionsHeight = actions.getBoundingClientRect().height || 40;
-    session.element.style.setProperty(
+    style.setProperty(
       '--board-text-max-height',
-      `${Math.max(38.4, area.height - toolbarHeight - actionsHeight - 12)}px`
+      `${Math.max(38.4, area.height - toolbarHeight - actionsHeight - 12) / zoom}px`
     );
-    const anchor = worldToScreen(object.position, options.getViewport(), rect);
+    // Where the text starts inside the box: the toolbar and its spacing above it.
+    const offset = content
+      ? content.getBoundingClientRect().top - host.getBoundingClientRect().top
+      : toolbarHeight;
     const height = Math.min(area.height, host.getBoundingClientRect().height);
-    host.style.left = `${Math.max(area.left, Math.min(rect.left + anchor.x, area.right - width))}px`;
-    host.style.top = `${Math.max(area.top, Math.min(rect.top + anchor.y - toolbarHeight, area.bottom - height))}px`;
+    host.style.top = `${Math.max(area.top, Math.min(anchorY - offset, area.bottom - height))}px`;
+  }
+  /** Board width of the empty-text hint, shown at the default size. */
+  function placeholderWidth(hint: string) {
+    context.save();
+    context.font = `${DEFAULT_TEXT_SIZE}px ${TEXT_FONT}`;
+    const width = context.measureText(hint).width;
+    context.restore();
+    // A little room for the caret after the hint.
+    return Math.ceil(width) + 8;
   }
   function changed() {
     if (!session || !draft) return;
