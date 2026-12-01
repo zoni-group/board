@@ -154,7 +154,8 @@ class BoardAppearance implements Plugin {
     this.context = context;
     context.registerStyleSheet(`
       :host { --notectl-content-min-height: 38.4px; }
-      [part~="editor"] { border:0; box-shadow:none; overflow:visible; background:transparent; }
+      [part~="editor"], [part~="editor"]:focus-within { border:0; box-shadow:none; overflow:visible; background:transparent; }
+      [part~="plugin-container-bottom"] { border:0; }
       [part~="content"] { padding:0; white-space:pre; overflow-wrap:normal; word-wrap:normal; overflow-x:auto; font-family:${TEXT_FONT}; font-size:32px; line-height:1.2; touch-action:auto; }
       [part~="content"] p { margin:0; padding:0; min-height:1.2em; line-height:1.2; width:max-content; min-width:100%; }
       [part~="content"]:before { top:0 !important; left:0 !important; }

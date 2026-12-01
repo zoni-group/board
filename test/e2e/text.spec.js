@@ -683,3 +683,57 @@ test('keeps editing and selection controls reachable for oversized blocks in a s
   await expect(page.getByRole('button', { name: 'Move', exact: true })).toBeInViewport();
   await expect(page.getByRole('button', { name: 'Delete', exact: true })).toBeInViewport();
 });
+
+// Editing shows the final result: in place, at board scale, over the paper and objects.
+for (const zoom of [0.5, 2]) {
+  test(`edits text in place at ${zoom * 100}% zoom, see-through and at board size`, async ({
+    page,
+  }) => {
+    await page.evaluate(async (zoom) => {
+      window.dispatchEvent(new Event('pagehide'));
+      const { seedBoard } = await import('/test/helpers/board-browser.js');
+      await seedBoard({ viewport: { center: { x: 150, y: 150 }, zoom } });
+    }, zoom);
+    await page.reload();
+    await expect(page.locator('#text')).toBeEnabled();
+    const input = await startText(page, 'Hello');
+    const placed = await input.evaluate((element) => {
+      const chain = [];
+      // From the text up to the editor box: nothing paints over the board.
+      for (let node = element; node; ) {
+        chain.push(getComputedStyle(node).backgroundColor);
+        if (node.classList?.contains('board-text-editor')) break;
+        node = node.parentElement ?? node.getRootNode().host;
+      }
+      const style = getComputedStyle(element);
+      const rect = element.getBoundingClientRect();
+      return {
+        backgrounds: [...new Set(chain)],
+        border: style.borderTopWidth,
+        outline: style.outlineStyle,
+        line: element.querySelector('p').getBoundingClientRect().height,
+        x: rect.x,
+        y: rect.y,
+      };
+    });
+    expect(placed.backgrounds).toEqual(['rgba(0, 0, 0, 0)']);
+    expect(placed.border).toBe('0px');
+    expect(placed.outline).toBe('dashed');
+    // 32 px text at 1.2 line height, scaled like the board.
+    expect(placed.line).toBeCloseTo(32 * 1.2 * zoom, 0);
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect.poll(async () => (await objects(page)).length).toBe(1);
+    const [object] = await objects(page);
+    expect(object.paragraphs[0].runs[0].fontSize).toBe(32);
+    const screen = await page.evaluate(async (position) => {
+      const { worldToScreen } = await import('/src/board/viewport.ts');
+      const { activeBoard } = await import('/test/helpers/board-browser.js');
+      const pad = document.querySelector('#pad').getBoundingClientRect();
+      const at = worldToScreen(position, (await activeBoard()).viewport, pad);
+      return { x: pad.x + at.x, y: pad.y + at.y };
+    }, object.position);
+    // The text was typed exactly where the board now draws it.
+    expect(Math.abs(placed.x - screen.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(placed.y - screen.y)).toBeLessThanOrEqual(1);
+  });
+}

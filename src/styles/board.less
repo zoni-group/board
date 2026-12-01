@@ -1462,7 +1462,8 @@ html.has-iro .color-popup-card{
   flex-direction:column;
   max-height:var(--board-panel-height, calc(100dvh - 80px));
 }
-.board-text-editor-body { min-height:0; overflow:auto; overscroll-behavior:contain; touch-action:auto; }
+/* Room for the text's dashed outline, which the scrolling body would otherwise clip. */
+.board-text-editor-body { min-height:0; padding:3px; overflow:auto; overscroll-behavior:contain; touch-action:auto; }
 .board-text-editor notectl-editor {
   display: block;
   width: 100%;
@@ -1476,11 +1477,18 @@ html.has-iro .color-popup-card{
   width:100%;
 }
 .board-text-editor notectl-editor::part(content) {
+  /* In place and at board scale: the text shows as it will look, over the paper and objects. */
+  zoom: var(--board-text-zoom, 1);
   width:var(--board-text-width, 100%);
-  max-width:100%;
+  max-width: var(--board-text-max-width, 100%);
   max-height: var(--board-text-max-height, calc(100dvh - 180px));
-  border: 1px dashed var(--border);
-  background: var(--canvas-bg);
+  margin-left: var(--board-text-indent, 0px);
+  /* An outline takes no space, so the text sits exactly where the board will draw it.
+     Divided by the zoom, so it stays one screen pixel thin. */
+  outline: calc(1px / var(--board-text-zoom, 1)) dashed
+    color-mix(in srgb, var(--btn-fg) 45%, transparent);
+  outline-offset: calc(2px / var(--board-text-zoom, 1));
+  background: transparent;
   color: var(--btn-fg);
   overflow: auto;
 }
