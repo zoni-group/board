@@ -543,6 +543,34 @@ test('fills closed shapes from the picker and from a selected shape', async ({ p
   expect((await shapes(page))[1].fill).toBeUndefined();
 });
 
+test('draws a solid white fill on a light board and a solid black one on a dark board', async ({
+  page,
+}) => {
+  for (const [colorScheme, color, rgb] of [
+    ['light', '#ffffff', [255, 255, 255, 255]],
+    ['dark', '#000000', [0, 0, 0, 255]],
+  ]) {
+    await page.emulateMedia({ colorScheme });
+    // Over a blue shape, so a missing fill would show blue and a toned-down one grey.
+    await seed(page, [
+      {
+        type: 'shape-set',
+        object: shape({ id: 'under', fill: { color: '#2563eb', solid: true } }),
+      },
+      {
+        type: 'shape-set',
+        object: shape({
+          id: 'over',
+          start: { x: 100, y: 100 },
+          end: { x: 180, y: 160 },
+          fill: { color, solid: true },
+        }),
+      },
+    ]);
+    await expect.poll(() => pixel(page, 140, 130)).toEqual(rgb);
+  }
+});
+
 async function paper(page, pattern) {
   await page.evaluate(async (pattern) => {
     window.dispatchEvent(new Event('pagehide'));
