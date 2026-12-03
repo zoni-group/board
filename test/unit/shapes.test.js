@@ -165,6 +165,23 @@ describe('typed shapes and geometry', () => {
 });
 
 describe('new shapes and fill', () => {
+  it('fills with the picked colour as is, and only an outline fill follows the readable ink', () => {
+    const fills = [];
+    const ctx = new Proxy(
+      { fill: () => fills.push(ctx.fillStyle) },
+      {
+        get: (target, key) => (key in target ? target[key] : () => {}),
+        set: (t, k, v) => ((t[k] = v), true),
+      }
+    );
+    const readable = () => '#7f7f7f';
+    drawShape(ctx, shape({ fill: { color: '#ffffff', solid: true } }), readable);
+    drawShape(ctx, shape({ fill: { color: '#000000', solid: true } }), readable);
+    drawShape(ctx, shape({ fill: { color: '#ffffff' } }), readable);
+    drawShape(ctx, shape({ fill: { color: 'outline', solid: true } }), readable);
+    drawShape(ctx, shape({ fill: { color: 'outline' } }), readable);
+    expect(fills).toEqual(['#ffffff', '#000000', '#ffffff', '#7f7f7f', '#7f7f7f']);
+  });
   it('keeps a valid fill on closed shapes and drops it elsewhere', () => {
     const blue = { color: '#2563EB', solid: true };
     expect(normalizeShapeObject(shape({ fill: blue })).fill).toEqual({

@@ -413,9 +413,10 @@ export function drawShape(
       assertNever(shape.kind);
   }
   if (shape.fill && isFillable(shape.kind)) {
-    const color = shape.fill.color === 'outline' ? shape.inkRaw : shape.fill.color;
+    // A picked colour is drawn exactly as picked, even white on a light board or black on a
+    // dark one: the outline keeps the shape visible. Only "Outline" follows the stroke's ink.
     ctx.globalAlpha = shape.fill.solid ? 1 : LIGHT_FILL_ALPHA;
-    ctx.fillStyle = shape.fill.solid ? ink(color) : color;
+    ctx.fillStyle = shape.fill.color === 'outline' ? ink(shape.inkRaw) : shape.fill.color;
     ctx.fill();
     ctx.globalAlpha = 1;
   }
