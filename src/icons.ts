@@ -293,6 +293,10 @@ export const IconRename = menuIcon(
 export const IconAddPage = menuIcon(
   '<path d="M13.5 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9Z"/><path d="M13.5 3.5V9H19M12 12v5M9.5 14.5h5"/>'
 );
+// A page with a ribbon bookmark: a lesson kept as a master.
+export const IconTemplate = menuIcon(
+  '<path d="M13.5 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9Z"/><path d="M13.5 3.5V9H19M8.5 3.5v7l2-1.5 2 1.5v-7"/>'
+);
 export const IconDuplicate = menuIcon(
   '<rect x="8.5" y="8.5" width="11" height="12" rx="2"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v8.5a2 2 0 0 0 2 2h2"/>'
 );

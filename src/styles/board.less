@@ -1527,6 +1527,7 @@ html.has-iro .color-popup-card{
 .board-menu-header small { display:block; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); }
 .board-menu-header strong { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; font-weight:700; margin-top:1px; }
 .board-menu .menu-item { display:flex; align-items:center; gap:10px; width:100%; min-height:40px; padding:6px 10px; border:0; border-radius:8px; background:transparent; text-align:left; font-size:13px; font-weight:500; line-height:1.2; }
+.board-menu .menu-item[hidden] { display:none; }
 .board-menu .menu-item:hover, .board-menu .menu-item:focus-visible { background:var(--btn-hover-bg); }
 .board-menu .menu-item:focus-visible { outline:2px solid color-mix(in srgb, var(--btn-fg) 40%, transparent); outline-offset:-2px; }
 .board-menu .menu-item:disabled { opacity:.45; cursor:default; }
@@ -1545,6 +1546,11 @@ html.has-iro .color-popup-card{
 .board-list-name { flex:1; min-width:0; }
 .board-list-name small { display:block; padding:0 8px; font-size:11px; color:var(--muted); }
 .board-list-badge { font-weight:700; color:var(--btn-fg); }
+/* Template: a small outlined pill wherever a master board's name shows. */
+.board-template-badge { display:inline-block; padding:0 6px; border:1px solid currentColor; border-radius:999px; font-size:10px; font-weight:700; line-height:16px; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); vertical-align:middle; white-space:nowrap; }
+.board-template-badge[hidden] { display:none; }
+.board-menu-header .board-template-badge { margin-top:4px; }
+#boardTemplateBadge { margin-left:6px; }
 .board-list-row .board-list-open { display:block; max-width:100%; min-height:32px; padding:4px 8px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left; border:0; background:transparent; font-size:14px; font-weight:600; }
 .board-list-row .board-list-open:hover { background:transparent; text-decoration:underline; }
 .board-list-row.is-current .board-list-open { font-weight:800; }

@@ -421,6 +421,13 @@ seven buttons; navigation remains separate and visible.
 - The last active board reopens on startup. Each board keeps its own history, viewport, and text
   draft. Switching finishes text/table edits, cancels unfinished gestures/imports, and saves before
   replacing the open board. If saving fails, switching stops and the current work remains available.
+- **Templates** keep a lesson clean for every class group. **Use as template** marks the open board
+  as a master, shown by a **Template** badge next to its name in the menu, the status line, and
+  **Open boards…**. Opening a template from the list, or choosing **Start a copy**, opens a new
+  board named after it with today's date (for example "Fractions · 3 Dec"). The copy has the same
+  pages, paper and media, without redo history, and the master stays unchanged. **Edit template**
+  in the list opens the master itself; **Stop using as template** turns it back into an ordinary
+  board. Exported templates stay templates when imported.
 - **Clear drawing** is undoable. **Delete board** removes its history and media permanently after
   confirmation. These are separate operations.
 - **Export board** downloads an editable `.zoniboard` file. **Export all boards** downloads a single

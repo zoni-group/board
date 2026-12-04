@@ -1,12 +1,12 @@
 import { Unzip, Zip, ZipPassThrough, strFromU8, strToU8 } from 'fflate';
 import { assetIdFor, IMAGE_TYPES, VIDEO_TYPES } from './assets.ts';
-import { cloneCommand, expandCommands, isRecord } from './model.ts';
-import type { AtomicCommand, BoardCommand } from './model.ts';
+import { expandCommands, isRecord } from './model.ts';
 import {
   boardPageSnapshots,
   getAssetRecord,
   importBoardRecords,
   normalizeBoardDocument,
+  remapBoardAssets,
   toStoredBoard,
 } from './storage.ts';
 import type { BoardDocument, StoredAsset, BinaryAsset } from './storage.ts';
@@ -328,34 +328,12 @@ export async function readBoardArchive(
     });
   }
   if (assetIds.size !== expected.size || entries.size !== allowed.size) fail();
-  for (const board of boards) {
-    board.id = boardIds.get(board.id)!;
-    board.revision = 0;
-    const remapAssets = (copy: AtomicCommand) => {
-      if (copy.type === 'content-set') {
-        if (copy.object.kind === 'image') copy.object.assetId = assetIds.get(copy.object.assetId)!;
-        if (copy.object.kind === 'video' && copy.object.source.kind === 'local')
-          copy.object.source.assetId = assetIds.get(copy.object.source.assetId)!;
-      }
+  for (const [index, board] of boards.entries())
+    boards[index] = {
+      ...remapBoardAssets(board, assetIds),
+      id: boardIds.get(board.id)!,
+      revision: 0,
     };
-    const remap = (command: BoardCommand) => {
-      const copy = cloneCommand(command);
-      if (copy.type === 'batch') copy.commands.forEach(remapAssets);
-      else if (copy.type !== 'clear') remapAssets(copy);
-      return copy;
-    };
-    board.commands = board.commands.map(remap);
-    board.redoCommands = board.redoCommands.map(remap);
-    board.pages = board.pages.map((page, index) =>
-      index === board.pageIndex
-        ? { ...page, commands: board.commands, redoCommands: board.redoCommands }
-        : {
-            ...page,
-            commands: page.commands.map(remap),
-            redoCommands: page.redoCommands.map(remap),
-          }
-    );
-  }
   check(options);
   return { boards, assets, activeId: boardIds.get(raw.activeBoardId)! };
 }

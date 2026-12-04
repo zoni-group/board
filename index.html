@@ -371,7 +371,7 @@
           <div class="right-stack board-canvas-meta" aria-label="Status and attribution">
             <span id="status" class="status" data-i18n="ready">Ready</span>
             <span class="attribution" aria-label="Local save notice">
-              <span id="boardName"></span><span aria-hidden="true"> · </span><span data-i18n="localOnly">Saved on this device only</span>
+              <span id="boardName"></span><span id="boardTemplateBadge" class="board-template-badge" data-i18n="templateBadge" hidden>Template</span><span aria-hidden="true"> · </span><span data-i18n="localOnly">Saved on this device only</span>
             </span>
           </div>
         </div>
@@ -381,6 +381,7 @@
       <div class="board-menu-header">
         <small data-i18n="boardLabel">Board</small>
         <strong data-board-name></strong>
+        <span class="board-template-badge" data-i18n="templateBadge" hidden>Template</span>
       </div>
       <button id="newBoard" type="button" class="menu-item"><span class="btn-icon" aria-hidden="true"></span><span data-i18n="newBoard">New board</span></button>
       <button id="openBoards" type="button" class="menu-item"><span class="btn-icon" aria-hidden="true"></span><span data-i18n="openBoards">Open boards…</span></button>
@@ -392,6 +393,9 @@
       <button id="importBoards" type="button" class="menu-item"><span class="btn-icon" aria-hidden="true"></span><span data-i18n="importBoards">Import boards…</span></button>
       <button id="save" type="button" class="menu-item"><span class="btn-icon" aria-hidden="true"></span><span data-i18n="savePng">Save PNG</span></button>
       <button id="savePdf" type="button" class="menu-item"><span class="btn-icon" aria-hidden="true"></span><span data-i18n="savePdf">Save PDF</span></button>
+      <hr />
+      <button id="templateBoard" type="button" class="menu-item"><span class="btn-icon" aria-hidden="true"></span><span data-i18n="useAsTemplate">Use as template</span></button>
+      <button id="copyTemplate" type="button" class="menu-item" hidden><span class="btn-icon" aria-hidden="true"></span><span data-i18n="startCopy">Start a copy</span></button>
       <hr />
       <button id="boardSettings" type="button" class="menu-item"><span class="btn-icon" aria-hidden="true"></span><span data-i18n="settingsMenu">Settings…</span></button>
       <button id="lockBoard" type="button" class="menu-item"><span class="btn-icon" aria-hidden="true"></span><span data-i18n="lockBoard">Lock board</span></button>

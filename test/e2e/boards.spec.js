@@ -355,4 +355,122 @@ test('keeps board menus and navigation usable in a short viewport and translates
   await expect(page.locator('#boards')).toBeEnabled();
   await page.locator('#boards').click();
   await expect(page.locator('#boardMenu')).toContainText('Nueva pizarra');
+  await expect(page.locator('#templateBoard')).toHaveText('Usar como plantilla');
+});
+
+async function loadBoard(page, id) {
+  return page.evaluate(
+    async (id) => (await import('/src/board/storage.ts')).loadBoardDrawing(id),
+    id
+  );
+}
+async function openRow(page, id) {
+  await boardAction(page, 'openBoards');
+  await page.locator(`[data-board-id="${id}"] .board-list-open`).click();
+  await expect(page.locator('.board-library-panel')).toHaveCount(0);
+  await expect(page.locator('#boards')).toBeEnabled();
+}
+
+test('marks a template, opens it as dated copies and keeps the master clean', async ({ page }) => {
+  const master = (await current(page)).id;
+  const badge = page.locator('#boardTemplateBadge');
+  await draw(page);
+  await expect.poll(async () => (await current(page)).commands.length).toBe(1);
+  await expect(badge).toBeHidden();
+  await boardAction(page, 'templateBoard');
+  await expect(badge).toBeVisible();
+  await expect(badge).toHaveText('Template');
+  await expect(page.locator('#status')).toHaveText('This board is now a template');
+  await expect(page.locator('#boards')).toHaveAttribute('title', 'Boards · Board 1 · Template');
+  await page.locator('#boards').click();
+  await expect(page.locator('#boardMenu .board-menu-header .board-template-badge')).toBeVisible();
+  await expect(page.locator('#templateBoard')).toHaveText('Stop using as template');
+  await expect(page.locator('#copyTemplate')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // Tapping a template in the list starts a copy instead of opening the master.
+  await boardAction(page, 'openBoards');
+  await expect(page.locator(`[data-board-id="${master}"] .board-template-badge`)).toHaveText(
+    'Template'
+  );
+  await page.locator(`[data-board-id="${master}"] .board-list-open`).click();
+  await expect.poll(async () => (await current(page)).id).not.toBe(master);
+  const copy = await current(page);
+  expect(copy.name).toMatch(/^Board 1 · \S+/);
+  expect(copy.template).toBeUndefined();
+  expect(copy.commands).toHaveLength(1);
+  await expect(page.locator('#boardName')).toHaveText(copy.name);
+  await expect(badge).toBeHidden();
+  await expect(page.locator('#status')).toHaveText('Copy of Board 1 started');
+  await page.locator('#boards').click();
+  await expect(page.locator('#copyTemplate')).toBeHidden();
+  await expect(page.locator('#templateBoard')).toHaveText('Use as template');
+  await page.keyboard.press('Escape');
+  await draw(page, 160);
+  await expect.poll(async () => (await current(page)).commands.length).toBe(2);
+  expect((await loadBoard(page, master)).commands).toHaveLength(1);
+
+  // A second copy the same day gets its own name.
+  await openRow(page, master);
+  await expect.poll(async () => (await current(page)).name).toBe(`${copy.name} (2)`);
+
+  // Edit template opens the master itself.
+  await boardAction(page, 'openBoards');
+  await page
+    .locator(`[data-board-id="${master}"]`)
+    .getByRole('button', { name: 'Edit template', exact: true })
+    .click();
+  await expect.poll(async () => (await current(page)).id).toBe(master);
+  await expect(badge).toBeVisible();
+
+  // After Stop using as template, the row opens the board itself again.
+  await boardAction(page, 'templateBoard');
+  await expect(badge).toBeHidden();
+  await expect(page.locator('#status')).toHaveText('This board is no longer a template');
+  expect((await library(page)).boards).toHaveLength(3);
+  await openRow(page, master);
+  expect((await current(page)).id).toBe(master);
+  expect((await library(page)).boards).toHaveLength(3);
+  await page.reload();
+  await expect(page.locator('#boards')).toBeEnabled();
+  await expect(badge).toBeHidden();
+});
+
+test('a copy of a template keeps its own media after the master is deleted', async ({ page }) => {
+  const master = (await current(page)).id;
+  const file = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 20;
+    canvas.height = 20;
+    return canvas.toDataURL().split(',')[1];
+  });
+  const chooser = page.waitForEvent('filechooser');
+  await chooseObject(page, 'image');
+  await (
+    await chooser
+  ).setFiles({ name: 'image.png', mimeType: 'image/png', buffer: Buffer.from(file, 'base64') });
+  await expect.poll(async () => (await current(page)).commands.length).toBe(1);
+  await boardAction(page, 'templateBoard');
+  await expect(page.locator('#boardTemplateBadge')).toBeVisible();
+  await boardAction(page, 'copyTemplate');
+  await expect.poll(async () => (await current(page)).id).not.toBe(master);
+  const copy = await current(page);
+  const assetId = copy.commands[0].object.assetId;
+  expect(assetId).not.toBe((await loadBoard(page, master)).commands[0].object.assetId);
+  await boardAction(page, 'openBoards');
+  await page
+    .locator(`[data-board-id="${master}"]`)
+    .getByRole('button', { name: 'Delete board', exact: true })
+    .click();
+  await page
+    .locator('.content-panel-actions')
+    .getByRole('button', { name: 'Delete board', exact: true })
+    .click();
+  await expect.poll(async () => (await library(page)).boards.length).toBe(1);
+  expect(
+    await page.evaluate(
+      async (id) => Boolean(await (await import('/src/board/storage.ts')).getAssetRecord(id)),
+      assetId
+    )
+  ).toBe(true);
 });

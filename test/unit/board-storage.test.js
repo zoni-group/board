@@ -23,6 +23,8 @@ import {
   compactBoardHistory,
   compactStoredBoard,
   pruneBoardAssets,
+  setBoardTemplate,
+  copyBoard,
 } from '../../src/board/storage.ts';
 import { textObject } from '../helpers/text-fixture.js';
 let first;
@@ -427,5 +429,94 @@ describe('unused media clean-up', () => {
     // Nothing left to compact: the revision stays.
     expect(await compactStoredBoard(first.id)).toBe(0);
     expect((await loadBoardDrawing(first.id)).revision).toBe(2);
+  });
+});
+describe('lesson templates', () => {
+  const image = (assetId, id = assetId) => ({
+    type: 'content-set',
+    object: {
+      id,
+      kind: 'image',
+      assetId,
+      position: { x: 0, y: 0 },
+      width: 10,
+      height: 10,
+      title: 'x',
+    },
+  });
+  const media = (id, boardId = first.id) => ({
+    id,
+    boardId,
+    kind: 'image',
+    width: 1,
+    height: 1,
+    blob: { bytes: new Uint8Array([7]).buffer, type: 'image/png' },
+  });
+  const summaryOf = async (id) => (await getBoardLibrary()).boards.find((b) => b.id === id);
+
+  it('marks and unmarks a template without a new revision, and drawing saves keep the mark', async () => {
+    await saveBoardDrawing(first.id, state({ commands: [stroke] }), 0);
+    expect(await setBoardTemplate(first.id, true)).toMatchObject({ id: first.id, template: true });
+    expect(await loadBoardDrawing(first.id)).toMatchObject({ template: true, revision: 1 });
+    expect(await summaryOf(first.id)).toMatchObject({ template: true });
+    await saveBoardDrawing(first.id, state({ commands: [stroke, { ...stroke, id: 't' }] }), 1);
+    expect((await loadBoardDrawing(first.id)).template).toBe(true);
+    await setBoardTemplate(first.id, false);
+    expect(await loadBoardDrawing(first.id)).not.toHaveProperty('template');
+    expect(await summaryOf(first.id)).not.toHaveProperty('template');
+    await expect(setBoardTemplate('missing', true)).rejects.toThrow('boardDeleted');
+  });
+  it('keeps only a true template mark when loading', () => {
+    const record = toStoredBoard(first);
+    expect(normalizeBoardDocument({ ...record, template: true }).template).toBe(true);
+    for (const template of ['yes', 1, false, null])
+      expect(normalizeBoardDocument({ ...record, template })).not.toHaveProperty('template');
+  });
+  it('starts a clean copy with its own media and leaves the master untouched', async () => {
+    await putAssetRecord(media('kept'));
+    await putAssetRecord(media('cleared'));
+    await putAssetRecord(media('redo'));
+    await saveBoardDrawing(
+      first.id,
+      state({
+        commands: [image('cleared'), { type: 'clear' }, stroke, image('kept')],
+        redoCommands: [image('redo')],
+        draft: null,
+        pages: [
+          { id: 'page-1', commands: [], redoCommands: [], viewport: null },
+          { id: 'two', commands: [image('kept', 'again')], redoCommands: [stroke], viewport: null },
+        ],
+        pageIndex: 0,
+      }),
+      0
+    );
+    await updateBoardBackground(first.id, { pattern: 'grid', color: '#fef3c7' });
+    await setBoardTemplate(first.id, true);
+    const master = await loadBoardDrawing(first.id);
+
+    const copy = await copyBoard(first.id, 'Fractions · 3 Dec');
+    expect(copy).toMatchObject({ name: 'Fractions · 3 Dec', revision: 0, draft: null });
+    expect(copy).not.toHaveProperty('template');
+    expect(copy.id).not.toBe(first.id);
+    expect(copy.background).toEqual(master.background);
+    expect(copy.redoCommands).toEqual([]);
+    expect(copy.pages[1].redoCommands).toEqual([]);
+    // History hidden by the last Clear is dropped; only media still on the board is copied.
+    expect(copy.commands.map((c) => c.type)).toEqual(['stroke', 'content-set']);
+    const ids = [...boardAssetIds(copy)];
+    expect(ids).toHaveLength(1);
+    expect(ids[0]).not.toBe('kept');
+    expect(copy.pages[1].commands[0].object.assetId).toBe(ids[0]);
+    expect(await getAssetRecord(ids[0])).toMatchObject({ boardId: copy.id, kind: 'image' });
+    expect((await getBoardLibrary()).activeBoardId).toBe(copy.id);
+    expect(await summaryOf(copy.id)).toMatchObject({ name: 'Fractions · 3 Dec' });
+    expect(await loadBoardDrawing(first.id)).toEqual(master);
+
+    // A second copy the same day gets a unique name; deleting the master keeps copies' media.
+    expect((await copyBoard(first.id, 'Fractions · 3 Dec')).name).toBe('Fractions · 3 Dec (2)');
+    await deleteBoard(first.id);
+    expect(await getAssetRecord('kept')).toBeFalsy();
+    expect(new Uint8Array((await getAssetRecord(ids[0])).blob.bytes)).toEqual(new Uint8Array([7]));
+    await expect(copyBoard(first.id, 'Gone')).rejects.toThrow('boardDeleted');
   });
 });

@@ -5,9 +5,10 @@ import {
   expandCommands,
   isFiniteNumber,
   isRecord,
+  cloneCommand,
   normalizeCommand,
 } from './model.ts';
-import type { BoardSnapshot } from './model.ts';
+import type { AtomicCommand, BoardCommand, BoardSnapshot } from './model.ts';
 import { normalizeViewport } from './viewport.ts';
 import type { BoardViewport } from './viewport.ts';
 import { normalizeTextDraft } from './text-draft.ts';
@@ -24,6 +25,8 @@ export interface BoardSummary {
   createdAtMs: number;
   updatedAtMs: number;
   revision: number;
+  /** A clean master: opening it from the board list starts a copy. */
+  template?: true;
 }
 /** One page of a lesson: its own drawing, undo history and view. */
 export interface BoardPage extends BoardSnapshot {
@@ -175,6 +178,7 @@ export function normalizeBoardDocument(value: unknown): BoardDocument | null {
     draft,
     background: normalizeBackground(value.background),
     ...paging,
+    ...(value.template === true ? { template: true as const } : {}),
   };
 }
 /**
@@ -207,6 +211,41 @@ export function boardAssetIds(board: BoardDocument): Set<string> {
       }
   return ids;
 }
+/** The board with its media ids replaced by `ids` on every page, in undo and redo history. */
+export function remapBoardAssets(
+  board: BoardDocument,
+  ids: ReadonlyMap<string, string>
+): BoardDocument {
+  const remapAtomic = (copy: AtomicCommand) => {
+    if (copy.type !== 'content-set') return;
+    const { object } = copy;
+    if (object.kind === 'image') object.assetId = ids.get(object.assetId) ?? object.assetId;
+    if (object.kind === 'video' && object.source.kind === 'local')
+      object.source.assetId = ids.get(object.source.assetId) ?? object.source.assetId;
+  };
+  const remap = (command: BoardCommand) => {
+    const copy = cloneCommand(command);
+    if (copy.type === 'batch') copy.commands.forEach(remapAtomic);
+    else if (copy.type !== 'clear') remapAtomic(copy);
+    return copy;
+  };
+  const commands = board.commands.map(remap),
+    redoCommands = board.redoCommands.map(remap);
+  return {
+    ...board,
+    commands,
+    redoCommands,
+    pages: board.pages.map((page, index) =>
+      index === board.pageIndex
+        ? { ...page, commands, redoCommands }
+        : {
+            ...page,
+            commands: page.commands.map(remap),
+            redoCommands: page.redoCommands.map(remap),
+          }
+    ),
+  };
+}
 /**
  * Drops the history a page can only reach by undoing its last Clear, and its redo stack.
  * The page looks the same afterwards. Returns null when there is nothing to drop.
@@ -238,7 +277,14 @@ export function compactBoard(board: BoardDocument): BoardDocument | null {
 }
 function summary(board: BoardDocument): BoardSummary {
   const { id, name, createdAtMs, updatedAtMs, revision } = board;
-  return { id, name, createdAtMs, updatedAtMs, revision };
+  return {
+    id,
+    name,
+    createdAtMs,
+    updatedAtMs,
+    revision,
+    ...(board.template ? { template: true } : {}),
+  };
 }
 function catalog(value: unknown): BoardLibrary {
   if (
@@ -443,6 +489,73 @@ export async function renameBoard(id: BoardId, name: string): Promise<BoardSumma
       'library'
     );
     return summary(next);
+  });
+}
+/** Marks or unmarks a board as a template. Like a rename, it does not bump the drawing revision. */
+export async function setBoardTemplate(id: BoardId, template: boolean): Promise<BoardSummary> {
+  return transaction(['meta', 'boards'], 'readwrite', async (tx) => {
+    const meta = tx.objectStore('meta'),
+      store = tx.objectStore('boards'),
+      library = catalog(await read(meta.get('library')));
+    const board = normalizeBoardDocument(await read(store.get(id)));
+    if (!board || !library.boards.some((b) => b.id === id))
+      throw new BoardStorageError('boardDeleted');
+    const next: BoardDocument = { ...board };
+    if (template) next.template = true;
+    else delete next.template;
+    store.put(toStoredBoard(next));
+    meta.put(
+      { ...library, boards: library.boards.map((b) => (b.id === id ? summary(next) : b)) },
+      'library'
+    );
+    return summary(next);
+  });
+}
+/**
+ * Starts a new board from a saved one, usually a template, and makes it the active board. The
+ * copy is an ordinary board: the same pages, paper and media (copied, so deleting either board
+ * keeps the other's), without the history a Clear hid, the redo stack or a text draft.
+ */
+export async function copyBoard(id: BoardId, name: string): Promise<BoardDocument> {
+  return transaction(['meta', 'boards', 'assets'], 'readwrite', async (tx) => {
+    const meta = tx.objectStore('meta'),
+      store = tx.objectStore('boards'),
+      assets = tx.objectStore('assets'),
+      library = catalog(await read(meta.get('library')));
+    const source = normalizeBoardDocument(await read(store.get(id)));
+    if (!source || !library.boards.some((b) => b.id === id))
+      throw new BoardStorageError('boardDeleted');
+    const clean = compactBoard(source) ?? source,
+      used = boardAssetIds(clean),
+      copyId = crypto.randomUUID(),
+      ids = new Map<string, string>(),
+      copies: StoredAsset[] = [];
+    for (const key of await read(assets.index('byBoard').getAllKeys(id))) {
+      if (typeof key !== 'string' || !used.has(key)) continue;
+      const asset: unknown = await read(assets.get(key));
+      if (!validAsset(asset)) continue;
+      const assetId = crypto.randomUUID();
+      ids.set(key, assetId);
+      copies.push({ ...asset, id: assetId, boardId: copyId });
+    }
+    const now = Date.now();
+    const board: BoardDocument = {
+      ...remapBoardAssets(clean, ids),
+      id: copyId,
+      name: uniqueBoardName(name, library.boards),
+      createdAtMs: now,
+      updatedAtMs: now,
+      revision: 0,
+      draft: null,
+    };
+    delete board.template;
+    store.put(toStoredBoard(board));
+    for (const asset of copies) assets.put(asset);
+    meta.put(
+      { ...library, activeBoardId: board.id, boards: [...library.boards, summary(board)] },
+      'library'
+    );
+    return board;
   });
 }
 /** Changes a board's page background. Like a rename, it does not bump the drawing revision. */

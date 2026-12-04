@@ -14,6 +14,7 @@ import {
   getAssetRecord,
   loadBoardDrawing,
   saveBoardDrawing,
+  setBoardTemplate,
   updateBoardBackground,
 } from '../../src/board/storage.ts';
 let first;
@@ -228,6 +229,14 @@ describe('current portable board format', () => {
     expect(prepared.boards[0].background).toEqual(grid);
     const copy = await importBoards(await exportBoards([board], board.id));
     expect((await loadBoardDrawing(copy.id)).background).toEqual(grid);
+  });
+  it('keeps a template a template through export and import', async () => {
+    const lesson = await createBoard('Fractions');
+    await setBoardTemplate(lesson.id, true);
+    const board = await loadBoardDrawing(lesson.id);
+    const copy = await importBoards(await exportBoards([board], board.id));
+    expect((await loadBoardDrawing(copy.id)).template).toBe(true);
+    expect((await getBoardLibrary()).boards.find((b) => b.id === copy.id).template).toBe(true);
   });
   it('rejects corruption, missing entries, unsupported versions, and truncated archives before publication', async () => {
     const board = await fixture(),
