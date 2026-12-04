@@ -48,12 +48,18 @@ test.beforeEach(async ({ page }) => {
 test('opens Settings from the Board menu without adding toolbar buttons', async ({ page }) => {
   await expect(page.locator('.board-action-strip > button')).toHaveCount(7);
   await page.locator('#boards').click();
-  await expect(page.locator('#boardMenu .menu-item')).toHaveCount(12);
+  // Start a copy shows only on a template, and the arrow keys skip it while hidden.
+  await expect(page.locator('#boardMenu .menu-item:visible')).toHaveCount(13);
+  await expect(page.locator('#copyTemplate')).toBeHidden();
   await page.keyboard.press('End');
   await expect(page.locator('#clear')).toBeFocused();
   await page.keyboard.press('ArrowUp');
   await expect(page.locator('#lockBoard')).toBeFocused();
   await page.keyboard.press('ArrowUp');
+  await expect(page.locator('#boardSettings')).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('#templateBoard')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
   await expect(page.locator('#boardSettings')).toBeFocused();
   await page.keyboard.press('Enter');
   const panel = page.locator('.board-settings-panel');

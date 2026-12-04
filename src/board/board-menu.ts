@@ -1,10 +1,11 @@
 import { t } from '../i18n.ts';
-import { IconRename, IconTrash } from '../icons.ts';
+import { IconRename, IconTemplate, IconTrash } from '../icons.ts';
 import type { BoardBackground } from './background.ts';
 import { renderSettings } from './settings-panel.ts';
 import type { ThemeChoice } from './theme.ts';
 import { constrainPopup, panelArea } from './screen-layout.ts';
 import {
+  copyBoard,
   createBoard,
   deleteBoard,
   getBoardLibrary,
@@ -12,6 +13,7 @@ import {
   loadBoardDrawing,
   renameBoard,
   setActiveBoard,
+  setBoardTemplate,
 } from './storage.ts';
 import type { BoardDocument, BoardSummary } from './storage.ts';
 
@@ -32,6 +34,8 @@ interface Options {
   prepare(requireSave: boolean): Promise<boolean>;
   activate(board: BoardDocument): Promise<void>;
   renamed(name: string): void;
+  /** The open board was marked as a template or unmarked. */
+  templateChanged(template: boolean): void;
   beforeMenu(): boolean;
   status(message: string): void;
   background(): BoardBackground;
@@ -224,6 +228,42 @@ export function createBoardMenu(options: Options) {
       labels();
     });
   }
+  /**
+   * Opens a fresh copy of a saved board, usually a template, so the master stays clean. The
+   * copy is named after it with today's date, e.g. "Fractions · 3 Dec".
+   */
+  async function startCopy(board: Pick<BoardSummary, 'id' | 'name'>) {
+    await run(async () => {
+      if (!(await options.prepare(true))) return;
+      const suffix = ` · ${new Date().toLocaleDateString(
+        document.documentElement.lang || undefined,
+        {
+          day: 'numeric',
+          month: 'short',
+        }
+      )}`;
+      const copy = await copyBoard(
+        board.id,
+        `${board.name.slice(0, 100 - suffix.length)}${suffix}`
+      );
+      dismissPanel();
+      await options.activate(copy);
+      labels();
+      options.status(t('copyStarted', { name: board.name }));
+    });
+  }
+  async function toggleTemplate() {
+    await run(async () => {
+      const current = options.current();
+      // Save first so the flag is set on the drawing the teacher sees.
+      if (!(await options.prepare(true))) return;
+      const updated = await setBoardTemplate(current.id, !current.template);
+      options.templateChanged(Boolean(updated.template));
+      closeMenu(true);
+      labels();
+      options.status(t(updated.template ? 'templateOn' : 'templateOff'));
+    });
+  }
   /** A question with a destructive action and Cancel, which keeps focus. */
   function confirm(request: ConfirmRequest) {
     if (working) return;
@@ -283,8 +323,9 @@ export function createBoardMenu(options: Options) {
         const row = document.createElement('div');
         row.className = 'board-list-row';
         row.dataset.boardId = board.id;
+        // A template opens as a fresh copy; "Edit template" opens the master itself.
         const open = control('', () => {
-          void openBoard(board.id);
+          void (board.template ? startCopy(board) : openBoard(board.id));
         });
         delete open.dataset.i18n;
         open.className = 'board-list-open';
@@ -299,6 +340,14 @@ export function createBoardMenu(options: Options) {
         info.textContent = new Date(board.updatedAtMs).toLocaleString(
           document.documentElement.lang
         );
+        if (board.template) {
+          const badge = document.createElement('span');
+          badge.className = 'board-template-badge';
+          badge.dataset.i18n = 'templateBadge';
+          badge.textContent = t('templateBadge');
+          info.append(' ', badge);
+          open.title = `${open.title} · ${t('startCopy')}`;
+        }
         if (board.id === options.current().id) {
           const badge = document.createElement('span');
           badge.className = 'board-list-badge';
@@ -360,7 +409,16 @@ export function createBoardMenu(options: Options) {
         });
         const remove = iconControl('deleteBoard', IconTrash, () => confirmDelete(board));
         remove.classList.add('destructive');
-        row.append(name, rename, remove);
+        if (board.template)
+          row.append(
+            name,
+            iconControl('editTemplate', IconTemplate, () => {
+              void openBoard(board.id);
+            }),
+            rename,
+            remove
+          );
+        else row.append(name, rename, remove);
         list.append(row);
       }
       body.replaceChildren(list);
@@ -497,8 +555,22 @@ export function createBoardMenu(options: Options) {
       displayed.textContent = current.name;
       displayed.title = current.name;
     }
-    button.title = `${t('boards')} · ${current.name}`;
+    button.title = [
+      t('boards'),
+      current.name,
+      ...(current.template ? [t('templateBadge')] : []),
+    ].join(' · ');
     button.setAttribute('aria-label', button.title);
+    // The Template marker shows wherever the open board's name does.
+    for (const badge of [
+      menu.querySelector<HTMLElement>('.board-template-badge'),
+      document.getElementById('boardTemplateBadge'),
+    ])
+      if (badge) badge.hidden = !current.template;
+    const toggle = menu.querySelector<HTMLElement>('#templateBoard [data-i18n]');
+    if (toggle) toggle.dataset.i18n = current.template ? 'stopTemplate' : 'useAsTemplate';
+    const copy = menu.querySelector<HTMLElement>('#copyTemplate');
+    if (copy) copy.hidden = !current.template;
     for (const root of [menu, panel]) {
       root
         ?.querySelectorAll<HTMLElement>('[data-i18n]')
@@ -534,6 +606,12 @@ export function createBoardMenu(options: Options) {
   });
   menu.querySelector('#exportAllBoards')?.addEventListener('click', () => {
     void exportFile(true);
+  });
+  menu.querySelector('#templateBoard')?.addEventListener('click', () => {
+    void toggleTemplate();
+  });
+  menu.querySelector('#copyTemplate')?.addEventListener('click', () => {
+    void startCopy(options.current());
   });
   menu.querySelector('#boardSettings')?.addEventListener('click', () => {
     closeMenu();
@@ -588,7 +666,7 @@ export function createBoardMenu(options: Options) {
   function moveMenuFocus(event: KeyboardEvent) {
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
     const items = [...menu.querySelectorAll<HTMLButtonElement>('button')].filter(
-      (item) => !item.disabled
+      (item) => !item.disabled && !item.hidden
     );
     if (!items.length) return;
     event.preventDefault();

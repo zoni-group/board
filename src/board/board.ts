@@ -123,6 +123,8 @@ import {
   IconInsertPdf,
   IconPdf,
   IconLock,
+  IconTemplate,
+  IconDuplicate,
 } from '../icons.ts';
 
 interface ToolOptions {
@@ -185,6 +187,8 @@ for (const [id, icon] of [
   ['insertPdf', IconInsertPdf],
   ['save', IconImage],
   ['savePdf', IconPdf],
+  ['templateBoard', IconTemplate],
+  ['copyTemplate', IconDuplicate],
   ['boardSettings', IconSettings],
   ['lockBoard', IconLock],
   ['unlockBoard', IconLock],
@@ -1246,6 +1250,11 @@ for (const [id, icon] of [
     activate: activateBoard,
     renamed(name) {
       if (boardSession) boardSession.record.name = name;
+    },
+    templateChanged(template) {
+      if (!boardSession) return;
+      if (template) boardSession.record.template = true;
+      else delete boardSession.record.template;
     },
     beforeMenu() {
       if (!contentTool.finish() || !textTool.finish()) return false;
