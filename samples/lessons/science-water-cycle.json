@@ -4,20 +4,28 @@
   "title": "Science: The water cycle",
   "pages": [
     {
-      "title": "Water moves in a cycle",
+      "title": "Water moves in a cycle 💧",
       "blocks": [
+        { "type": "text", "text": "By the end you can:", "bold": true },
+        {
+          "type": "bullets",
+          "items": [
+            "name the four stages of the **water cycle**",
+            "explain what the Sun does to water"
+          ]
+        },
         {
           "type": "text",
-          "text": "The Sun heats water. It goes up into the sky, falls as rain, and flows back to the sea."
+          "text": "The ☀️ Sun heats water. It goes up into the sky, falls as rain, and flows back to the sea."
         },
         {
           "type": "shapes",
           "items": [
-            { "shape": "ellipse", "label": "Sea", "color": "blue", "fill": "light" },
+            { "shape": "ellipse", "label": "🌊 Sea", "color": "blue", "fill": "light" },
             { "shape": "arrow", "label": "evaporation", "size": "small" },
-            { "shape": "speechBubble", "label": "Clouds", "color": "slate", "fill": "light" },
+            { "shape": "speechBubble", "label": "⛅ Clouds", "color": "slate", "fill": "light" },
             { "shape": "arrow", "label": "rain", "size": "small" },
-            { "shape": "triangle", "label": "Mountains", "color": "green", "fill": "light" }
+            { "shape": "triangle", "label": "⛰️ Hills", "color": "green", "fill": "light" }
           ]
         }
       ]
@@ -29,10 +37,10 @@
           "type": "table",
           "rows": [
             ["Word", "What happens"],
-            ["Evaporation", "Heat turns liquid water into water vapour."],
-            ["Condensation", "Water vapour cools and makes clouds."],
-            ["Precipitation", "Water falls as rain, snow or hail."],
-            ["Collection", "Water gathers in rivers, lakes and the sea."]
+            ["♨️ **Evaporation**", "Heat turns liquid water into ==water vapour==."],
+            ["⛅ **Condensation**", "Water vapour cools and makes clouds."],
+            ["🌧️ **Precipitation**", "Water falls as rain, snow or hail."],
+            ["🌊 **Collection**", "Water gathers in rivers, lakes and the sea."]
           ]
         }
       ]
@@ -50,6 +58,20 @@
           ]
         },
         { "type": "space", "label": "Draw the water cycle and label the four stages.", "lines": 6 }
+      ]
+    },
+    {
+      "title": "Answers",
+      "blocks": [
+        {
+          "type": "bullets",
+          "numbered": true,
+          "items": [
+            "Heat from the **Sun**.",
+            "The air is **cold** up high, so water vapour **condenses**.",
+            "Into rivers, lakes and the sea (**collection**), then the cycle starts again."
+          ]
+        }
       ]
     }
   ]

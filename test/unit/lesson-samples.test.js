@@ -20,11 +20,20 @@ describe('sample lessons', () => {
     const result = parseLesson(readFileSync(resolve(folder, name), 'utf8'));
     expect(result.ok, JSON.stringify(result.issues)).toBe(true);
     expect(result.warnings).toEqual([]);
-    const board = buildLessonBoard(measuring(), result.lesson, {
+    const { board, warnings } = buildLessonBoard(measuring(), result.lesson, {
       fallbackName: 'Board',
       template: true,
     });
     expect(board.pages).toHaveLength(result.lesson.pages.length);
+    expect(warnings).toEqual([]);
     for (const page of board.pages) expect(page.commands.length).toBeGreaterThan(0);
+  });
+  // Samples model the guidance in llms.txt: goals first, emphasis, an answer key last.
+  it.each(samples)('%s follows the lesson guidance', (name) => {
+    const text = readFileSync(resolve(folder, name), 'utf8');
+    const { pages } = JSON.parse(text);
+    expect(JSON.stringify(pages[0])).toMatch(/By the end you can|Al final podrás/);
+    expect(text).toMatch(/\*\*\S/);
+    expect(pages.at(-1).title).toMatch(/^(Answers|Respuestas)$/);
   });
 });

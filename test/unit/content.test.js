@@ -132,6 +132,28 @@ describe('board content', () => {
     expect(lines.map((line) => line.runs.map((run) => run.text).join(''))).toEqual(['xx ', 'bold']);
     expect(lines[1].runs[1].bold).toBe(true);
   });
+  it('keeps a highlight on its own words when plain text of the same color follows', () => {
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.measureText.mockImplementation((text) => ({ width: text.length * 10 }));
+    const base = { fontSize: 24, inkRaw: '#111827', bold: false, italic: false };
+    const [line] = wrapParagraphs(
+      ctx,
+      [
+        {
+          align: 'left',
+          runs: [
+            { ...base, text: 'has lost', highlightRaw: '#fff176' },
+            { ...base, text: ' her keys' },
+          ],
+        },
+      ],
+      1000
+    );
+    expect(line.runs.map((run) => [run.text, run.highlightRaw])).toEqual([
+      ['has lost', '#fff176'],
+      [' her keys', undefined],
+    ]);
+  });
   it('includes content in Fit bounds and exports image pixels, tables and video cards', () => {
     const ctx = document.createElement('canvas').getContext('2d');
     const video = {

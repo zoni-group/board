@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { extractJson, parseLesson, LESSON_LIMITS } from '../../src/lesson/lesson-format.ts';
+import {
+  extractJson,
+  parseInline,
+  parseLesson,
+  plainText,
+  LESSON_LIMITS,
+} from '../../src/lesson/lesson-format.ts';
 
 const lesson = (pages, extra = {}) =>
   JSON.stringify({ format: 'zoni-lesson', version: 1, title: 'Fractions', pages, ...extra });
@@ -148,5 +154,49 @@ describe('reporting problems', () => {
       key: 'lessonTooLong',
       params: { path: 'pages[0].blocks[0].items[0]', max: 300 },
     });
+  });
+});
+
+describe('inline emphasis', () => {
+  const spans = (text) =>
+    parseInline(text).map(
+      (s) => `${s.bold ? 'B' : ''}${s.italic ? 'I' : ''}${s.highlight ? 'H' : ''}:${s.text}`
+    );
+  it('reads bold, italic and highlight, also nested', () => {
+    expect(spans('plain')).toEqual([':plain']);
+    expect(spans('She ==has lost== her **keys**, *see?*')).toEqual([
+      ':She ',
+      'H:has lost',
+      ': her ',
+      'B:keys',
+      ':, ',
+      'I:see?',
+    ]);
+    expect(spans('**==both==** and *a **b** c*')).toEqual([
+      'BH:both',
+      ': and ',
+      'I:a ',
+      'BI:b',
+      'I: c',
+    ]);
+  });
+  it('leaves markers that do not hug text as written', () => {
+    expect(spans('3 * 4 = 12')).toEqual([':3 * 4 = 12']);
+    expect(spans('a ** b ** c')).toEqual([':a ** b ** c']);
+    expect(spans('**open')).toEqual([':**open']);
+    expect(spans('== x ==')).toEqual([':== x ==']);
+    expect(plainText('**bold** and ==mark==')).toBe('bold and mark');
+  });
+  it('counts limits without the markers', () => {
+    const bullet = `**${'x'.repeat(LESSON_LIMITS.bullet)}**`;
+    const result = parseLesson(lesson([page({ type: 'bullets', items: [bullet] })]));
+    expect(result.ok).toBe(true);
+    // Markers around nothing are not emphasis: "****" is four asterisks.
+    expect(spans('****')).toEqual([':****']);
+  });
+  it('allows at most 12 table columns', () => {
+    expect(issuesOf(lesson([page({ type: 'table', rows: [Array(13).fill('x')] })]))).toEqual([
+      'pages[0].blocks[0].rows[0] lessonTooMany',
+    ]);
   });
 });

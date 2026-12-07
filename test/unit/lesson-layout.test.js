@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { parseLesson } from '../../src/lesson/lesson-format.ts';
 import {
+  LONG_PAGE,
   PAGE,
   buildLessonBoard,
+  lessonViewport,
   layoutLessonPage,
   numberLineGeometry,
 } from '../../src/lesson/lesson-layout.ts';
 import { normalizeCommand } from '../../src/board/model.ts';
 import { drawShape } from '../../src/board/shapes.ts';
 import { layoutText } from '../../src/board/text-layout.ts';
+import { visibleBounds } from '../../src/board/viewport.ts';
 
 /** Every character is 10 units wide, whatever the font; heights use the 0.9/0.2 fallbacks. */
 function measuring() {
@@ -269,6 +272,118 @@ describe('theme', () => {
   });
 });
 
+describe('emphasis and fitting', () => {
+  it('turns markers into bold, italic and highlighted runs, readable in any theme', () => {
+    for (const dark of [false, true]) {
+      const [, text] = texts(
+        layoutLessonPage(
+          measuring(),
+          pageOf({ type: 'text', text: 'She ==has lost== her **keys** *now*' }),
+          dark
+        ).commands
+      );
+      const runs = text.paragraphs[0].runs;
+      expect(runs.map((r) => r.text).join('')).toBe('She has lost her keys now');
+      const marked = runs.find((r) => r.text === 'has lost');
+      expect(marked).toMatchObject({ highlightRaw: '#fff176', inkRaw: '#111827' });
+      expect(runs.find((r) => r.text === 'keys').bold).toBe(true);
+      expect(runs.find((r) => r.text === 'now').italic).toBe(true);
+      expect(runs[0].inkRaw).toBe(dark ? '#e5e7eb' : '#111827');
+    }
+  });
+  it('measures table columns and arrow labels without the markers', () => {
+    const ctx = measuring();
+    const { commands } = layoutLessonPage(
+      ctx,
+      pageOf(
+        { type: 'table', rows: [['h'], [`**${'x'.repeat(30)}**`]] },
+        { type: 'shapes', items: [{ shape: 'arrow', label: `**${'y'.repeat(14)}**` }] }
+      )
+    );
+    const table = commands.find((c) => c.type === 'content-set').object;
+    expect(table.columnWidths).toEqual([300 + 18]);
+    expect(table.rows[1].cells[0][0].runs[0]).toMatchObject({ text: 'x'.repeat(30), bold: true });
+    const arrow = commands.find((c) => c.type === 'shape-set').object;
+    expect(arrow.end.x - arrow.start.x).toBe(200);
+  });
+  it('measures **bold** table cells in the bold font, so they do not wrap', () => {
+    // Bold text is wider here: 12 units a character instead of 10.
+    const ctx = {
+      font: '',
+      save() {},
+      restore() {},
+      measureText(text) {
+        return { width: text.length * (/bold/.test(this.font) ? 12 : 10) };
+      },
+    };
+    const { commands } = layoutLessonPage(
+      ctx,
+      pageOf({ type: 'table', header: false, rows: [[`a **${'x'.repeat(30)}**`]] })
+    );
+    const table = commands.find((c) => c.type === 'content-set').object;
+    expect(table.columnWidths).toEqual([2 * 10 + 30 * 12 + 18]);
+  });
+  it('makes a shape tall enough for its label', () => {
+    const ctx = measuring();
+    const label = 'word '.repeat(18).trim();
+    for (const shape of ['rectangle', 'ellipse', 'triangle', 'speechBubble']) {
+      const { commands } = layoutLessonPage(
+        ctx,
+        pageOf({ type: 'shapes', items: [{ shape, label }] })
+      );
+      const box = commands.find((c) => c.type === 'shape-set').object;
+      const [, text] = texts(commands);
+      const { bounds } = layoutText(ctx, text);
+      expect(box.end.y - box.start.y, shape).toBeGreaterThan(120);
+      expect(bounds.y, shape).toBeGreaterThanOrEqual(box.start.y);
+      expect(bounds.y + bounds.height, shape).toBeLessThanOrEqual(box.end.y);
+      expect(bounds.x, shape).toBeGreaterThanOrEqual(box.start.x);
+      expect(bounds.x + bounds.width, shape).toBeLessThanOrEqual(box.end.x);
+    }
+  });
+  it('opens a page fitted to the screen, from its top', () => {
+    const size = { width: 1280, height: 720 };
+    const short = lessonViewport(300, size);
+    expect(short.zoom).toBe(1);
+    expect(short.center.x).toBe(PAGE.left + PAGE.width / 2);
+    expect(visibleBounds(short, size).y).toBeCloseTo(PAGE.top - 32);
+    const tall = lessonViewport(900, size);
+    expect(tall.zoom).toBeLessThan(1);
+    const seen = visibleBounds(tall, size);
+    expect(seen.y).toBeCloseTo(PAGE.top - 32 / tall.zoom);
+    expect(seen.y + seen.height).toBeGreaterThanOrEqual(PAGE.top + 900);
+    // Never below the board's 50% minimum; a narrow screen starts at the column's left edge.
+    expect(lessonViewport(5000, size).zoom).toBe(0.5);
+    const phone = lessonViewport(300, { width: 390, height: 800 });
+    expect(phone.zoom).toBe(0.5);
+    expect(visibleBounds(phone, { width: 390, height: 800 }).x).toBeCloseTo(PAGE.left - 64);
+  });
+  it('fits each page when it knows the screen size, and warns about long pages', () => {
+    const lesson = lessonOf([
+      { title: 'Short', blocks: [{ type: 'text', text: 'a' }] },
+      { title: 'Long', blocks: Array(4).fill({ type: 'space', lines: 10 }) },
+    ]);
+    const size = { width: 1280, height: 720 };
+    const { board, warnings } = buildLessonBoard(measuring(), lesson, {
+      fallbackName: 'Board',
+      template: false,
+      size,
+    });
+    expect(board.pages[0].viewport).toEqual(board.viewport);
+    expect(board.pages[0].viewport.zoom).toBe(1);
+    expect(board.pages[1].viewport.zoom).toBe(0.5);
+    expect(warnings).toEqual([
+      { path: 'pages[1]', key: 'lessonLongPage', params: { path: 'pages[1]' } },
+    ]);
+    const { height } = layoutLessonPage(measuring(), lesson.pages[1]);
+    expect(height).toBeGreaterThan(LONG_PAGE);
+    expect(
+      buildLessonBoard(measuring(), lesson, { fallbackName: 'B', template: false }).board.pages[0]
+        .viewport
+    ).toBeNull();
+  });
+});
+
 describe('building the lesson board', () => {
   it('makes a valid board with one page per lesson page, optionally a template', () => {
     const lesson = lessonOf([
@@ -276,7 +391,11 @@ describe('building the lesson board', () => {
       { title: 'Two', blocks: [] },
       { blocks: [{ type: 'space' }] },
     ]);
-    const board = buildLessonBoard(measuring(), lesson, { fallbackName: 'Board', template: true });
+    const { board, warnings } = buildLessonBoard(measuring(), lesson, {
+      fallbackName: 'Board',
+      template: true,
+    });
+    expect(warnings).toEqual([]);
     expect(board).toMatchObject({
       name: 'L',
       version: 2,
@@ -288,7 +407,7 @@ describe('building the lesson board', () => {
     expect(new Set(board.pages.map((p) => p.id)).size).toBe(3);
     expect(board.commands).toEqual(board.pages[0].commands);
     expect(board.pages[1].commands).toHaveLength(1);
-    const single = buildLessonBoard(
+    const { board: single } = buildLessonBoard(
       measuring(),
       { title: '', pages: [{ title: 'Only', blocks: [] }] },
       { fallbackName: 'Board', template: false }

@@ -48,6 +48,8 @@ interface Options {
   /** Renders the PDF and inserts its pages; the menu shows progress and Cancel meanwhile. */
   insertPdf(file: File, transfer: Transfer): Promise<void>;
   freeUpSpace(): Promise<number | null>;
+  /** The board's size on screen, so imported lesson pages open fitted to it. */
+  boardSize(): { width: number; height: number };
 }
 export interface Transfer {
   signal: AbortSignal;
@@ -534,6 +536,7 @@ export function createBoardMenu(options: Options) {
       if (file)
         void file.text().then((text) => {
           field.value = text;
+          reset();
           field.focus({ preventScroll: true });
         });
     });
@@ -553,10 +556,12 @@ export function createBoardMenu(options: Options) {
     problems.hidden = true;
     body.append(help, copyRow, field, fileRow, problems);
 
-    function showProblems(issues: { key: string; params: Record<string, string | number> }[]) {
+    type Issue = { key: string; params: Record<string, string | number> };
+    /** Problems block the import; notices (skipped parts, long pages) only ask to confirm. */
+    function showProblems(issues: Issue[], heading: 'lessonProblems' | 'lessonNotices') {
       const intro = document.createElement('p');
-      intro.dataset.i18n = 'lessonProblems';
-      intro.textContent = t('lessonProblems');
+      intro.dataset.i18n = heading;
+      intro.textContent = t(heading);
       const list = document.createElement('ul');
       for (const issue of issues) {
         const item = document.createElement('li');
@@ -573,36 +578,53 @@ export function createBoardMenu(options: Options) {
       problems.hidden = false;
       position();
     }
+    // After notices are shown, Import becomes "Import anyway"; any new text asks again.
+    let confirmed = false;
+    const reset = () => {
+      confirmed = false;
+      submit.dataset.i18n = 'importText';
+      submit.textContent = t('importText');
+      problems.hidden = true;
+      position();
+    };
+    field.addEventListener('input', reset);
     const submit = control('importText', () => {
-      let issues: { key: string; params: Record<string, string | number> }[] | null = null;
+      const outcome: { issues?: Issue[]; notices?: Issue[] } = {};
       void run(async () => {
         const [{ parseLesson }, { buildLessonBoard }] = await lessons();
         const result = parseLesson(field.value);
         if (!result.ok) {
-          issues = result.issues;
+          outcome.issues = result.issues;
           return;
         }
-        if (!(await options.prepare(true))) return;
         const measure = document.createElement('canvas').getContext('2d');
         if (!measure) throw new Error('invalidLesson');
-        const board = buildLessonBoard(measure, result.lesson, {
+        const { board, warnings } = buildLessonBoard(measure, result.lesson, {
           fallbackName: t('boardDefaultName'),
           template: template.checked,
           dark: isDarkTheme(),
+          size: options.boardSize(),
         });
+        const notices = [...result.warnings, ...warnings];
+        if (notices.length && !confirmed) {
+          outcome.notices = notices;
+          return;
+        }
+        if (!(await options.prepare(true))) return;
         const active = await importBoardRecords([board], [], board.id);
         dismissPanel();
         await options.activate(active);
         labels();
-        const skipped = result.warnings.length;
-        options.status(
-          [
-            t('lessonImported', { name: active.name }),
-            ...(skipped ? [t('lessonPartsSkipped', { count: skipped })] : []),
-          ].join(' · ')
-        );
+        options.status(t('lessonImported', { name: active.name }));
       }).then(() => {
-        if (issues && problems.isConnected) showProblems(issues);
+        if (!problems.isConnected) return;
+        if (outcome.issues) showProblems(outcome.issues, 'lessonProblems');
+        else if (outcome.notices) {
+          showProblems(outcome.notices, 'lessonNotices');
+          confirmed = true;
+          submit.dataset.i18n = 'importAnyway';
+          submit.textContent = t('importAnyway');
+        }
       });
     });
     submit.className = 'primary';

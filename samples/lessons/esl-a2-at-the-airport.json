@@ -4,17 +4,35 @@
   "title": "ESL A2: At the airport",
   "pages": [
     {
+      "title": "At the airport ✈️",
+      "blocks": [
+        { "type": "text", "text": "By the end you can:", "bold": true },
+        {
+          "type": "bullets",
+          "items": [
+            "use five airport words",
+            "check in for a flight",
+            "ask polite questions with **Can I…?** and **Where is…?**"
+          ]
+        },
+        {
+          "type": "text",
+          "text": "Warm-up: when was your last flight? Where did you go?"
+        }
+      ]
+    },
+    {
       "title": "Vocabulary",
       "blocks": [
         {
           "type": "table",
           "rows": [
             ["Word", "Meaning"],
-            ["boarding pass", "the ticket you show to get on the plane"],
-            ["gate", "the door where you get on the plane"],
-            ["check in", "give your bags and get your boarding pass"],
-            ["carry-on bag", "a small bag you take on the plane"],
-            ["delayed", "later than planned"]
+            ["🎫 **boarding pass**", "the ticket you show to get on the plane"],
+            ["🚪 **gate**", "the door where you get on the plane"],
+            ["🧳 **check in**", "give your bags and get your boarding pass"],
+            ["🎒 **carry-on bag**", "a small bag you take on the plane"],
+            ["⏰ **delayed**", "later than planned"]
           ]
         }
       ]
@@ -27,7 +45,7 @@
           "items": [
             {
               "shape": "speechBubble",
-              "label": "Can I see your passport, please?",
+              "label": "==Can I== see your passport, please?",
               "color": "blue",
               "fill": "light",
               "size": "large"
@@ -53,7 +71,7 @@
             },
             {
               "shape": "speechBubble",
-              "label": "Window, please.",
+              "label": "Window, ==please==.",
               "color": "green",
               "fill": "light",
               "size": "large"
@@ -71,17 +89,38 @@
       "title": "Your turn",
       "blocks": [
         {
+          "type": "text",
+          "text": "Complete with a word from the vocabulary."
+        },
+        {
           "type": "bullets",
+          "numbered": true,
           "items": [
-            "Where is gate 12?",
-            "Is the flight to Chicago on time?",
-            "How many bags can I check in?"
+            "Our flight is ___. It leaves at 9, not 7.",
+            "Please go to ___ 12.",
+            "Show your ___ to get on the plane.",
+            "You can take one ___ on the plane."
           ]
         },
         {
           "type": "space",
           "label": "Write a short dialogue at the gate. Use three new words.",
           "lines": 5
+        }
+      ]
+    },
+    {
+      "title": "Answers",
+      "blocks": [
+        {
+          "type": "bullets",
+          "numbered": true,
+          "items": [
+            "Our flight is **delayed**.",
+            "Please go to **gate** 12.",
+            "Show your **boarding pass** to get on the plane.",
+            "You can take one **carry-on bag** on the plane."
+          ]
         }
       ]
     }

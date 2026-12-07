@@ -24,7 +24,9 @@ never positions, sizes in pixels or styles.
 ## How to reply
 
 1. Reply with exactly one code block marked `json` that contains the whole lesson.
-   Before it you may write one short sentence; write nothing after it.
+   Before it you may write one short sentence; write nothing after it. If the teacher did
+   not say the age, level or length, choose sensible ones and state them in that sentence
+   (for example "For 9-year-olds, about 30 minutes."). Do not ask questions first.
 2. Write the lesson in the language the teacher used, unless they ask for another one.
 3. Keep it age-appropriate and accurate. Prefer short sentences: the lesson is shown on a
    board in front of a class.
@@ -35,7 +37,29 @@ never positions, sizes in pixels or styles.
    Boards → Import lesson…, then pastes it. If the board reports a problem, it gives the
    teacher a list to paste back to you: fix exactly those fields and send the whole lesson again.
 
+## How to make a good lesson
+
+- Page 1 states the goal: the topic, then "By the end you can…" with 2 or 3 goals.
+- Follow a clear path: warm-up, present, practise, then produce or check. For language
+  lessons use presentation, practice, production, and put the CEFR level in the title
+  (for example "ESL A2: At the airport").
+- One idea per page, 3 to 5 blocks per page. Every page should fit one screen: split long
+  content into more pages instead of making a page longer.
+- Keep text short: about 40 words at most per text block, bullets under 12 words, shape
+  labels of 1 to 5 words. Use concrete examples.
+- Mark what matters inside text, list items, table cells and labels:
+  **bold** for key words, *italic* for examples, ==highlight== for the form students should
+  notice. Example: "She ==has lost== her **keys**." Use the markers sparingly. Write × for
+  multiplication, not *.
+- Emoji work as small pictures: "🍎 apple", "🌧️ rain".
+- Give colors a meaning and keep it, for example green for correct examples and rose for
+  mistakes.
+- When there is practice, end with a page titled "Answers" (in the lesson's language) with
+  the answer key. The teacher keeps it out of view in class.
+
 ## The format
+
+JSON Schema: https://board.zoni.edu/lesson-format/v1.json (for tools and coding agents).
 
 The top level is an object:
 
@@ -66,7 +90,7 @@ A list.
 
 ### table
 A table of text. The first row is shown in bold as a header.
-- "rows": 1 to 50 rows; each row is a list of 1 to 20 cells (text up to 200 characters).
+- "rows": 1 to 50 rows; each row is a list of 1 to 12 cells (text up to 200 characters).
   Leave a cell "" for students to fill in.
 - "header": optional, false if the first row is not a header
 
@@ -110,10 +134,17 @@ An empty box for students to write or draw in.
   "title": "Fractions: halves and quarters",
   "pages": [
     {
+      "title": "Fractions: halves and quarters",
+      "blocks": [
+        { "type": "text", "text": "By the end you can:", "bold": true },
+        { "type": "bullets", "items": ["say what a **fraction** is", "find 1/2 and 1/4 on a number line", "compare 1/2 and 1/4"] }
+      ]
+    },
+    {
       "title": "What is a fraction?",
       "blocks": [
-        { "type": "text", "text": "A fraction is a part of a whole that is split into equal parts." },
-        { "type": "bullets", "items": ["1/2 means one of two equal parts", "1/4 means one of four equal parts"] },
+        { "type": "text", "text": "A **fraction** is a part of a whole that is split into ==equal parts==. 🍕" },
+        { "type": "bullets", "items": ["1/2 means one of **two** equal parts", "1/4 means one of **four** equal parts"] },
         { "type": "numberLine", "from": 0, "to": 1, "step": 0.25, "labels": ["0", "1/4", "1/2", "3/4", "1"] }
       ]
     },
@@ -137,31 +168,46 @@ An empty box for students to write or draw in.
         { "type": "table", "rows": [["Fraction", "In words"], ["1/2", ""], ["1/4", ""], ["3/4", ""]] },
         { "type": "space", "label": "Draw a pizza and shade 3/4 of it.", "lines": 4 }
       ]
+    },
+    {
+      "title": "Answers",
+      "blocks": [
+        { "type": "table", "rows": [["Fraction", "In words"], ["1/2", "one half"], ["1/4", "one quarter"], ["3/4", "three quarters"]] },
+        { "type": "text", "text": "1/2 is bigger than 1/4: the whole is split into fewer parts." }
+      ]
     }
   ]
 }
 ```
 
-## Example 2: a language lesson
+## Example 2: a language lesson (ESL)
 
 ```json
 {
   "format": "zoni-lesson",
   "version": 1,
-  "title": "Present simple: daily routines",
+  "title": "ESL A2: Present simple for daily routines",
   "pages": [
     {
-      "title": "My day",
+      "title": "Daily routines",
       "blocks": [
-        { "type": "text", "text": "We use the present simple for things we do every day." },
+        { "type": "text", "text": "By the end you can:", "bold": true },
+        { "type": "bullets", "items": ["talk about your day with the **present simple**", "add **-s** for he, she and it"] },
+        { "type": "text", "text": "Warm-up: what time do you wake up? ⏰" }
+      ]
+    },
+    {
+      "title": "How it works",
+      "blocks": [
         {
           "type": "table",
           "rows": [
             ["I / you / we / they", "he / she / it"],
-            ["I wake up at 7.", "She wakes up at 7."],
-            ["They walk to school.", "He walks to school."]
+            ["I ==wake== up at 7.", "She ==wakes== up at 7."],
+            ["They ==walk== to school.", "He ==walks== to school."]
           ]
-        }
+        },
+        { "type": "text", "text": "With **he, she, it** the verb ends in **-s**: *she plays*, *he goes*.", "color": "green" }
       ]
     },
     {
@@ -169,6 +215,12 @@ An empty box for students to write or draw in.
       "blocks": [
         { "type": "bullets", "numbered": true, "items": ["My sister ___ (eat) breakfast at 8.", "We ___ (play) football on Fridays.", "Tom ___ (go) to bed at 9."] },
         { "type": "space", "label": "Write three sentences about your morning.", "lines": 5 }
+      ]
+    },
+    {
+      "title": "Answers",
+      "blocks": [
+        { "type": "bullets", "numbered": true, "items": ["My sister **eats** breakfast at 8.", "We **play** football on Fridays.", "Tom **goes** to bed at 9."] }
       ]
     }
   ]
@@ -191,7 +243,7 @@ An empty box for students to write or draw in.
           "items": [
             { "shape": "rectangle", "label": "Solid", "color": "slate", "fill": "light" },
             { "shape": "arrow", "label": "melting", "size": "small" },
-            { "shape": "ellipse", "label": "Liquid", "color": "blue", "fill": "light" },
+            { "shape": "ellipse", "label": "💧 Liquid", "color": "blue", "fill": "light" },
             { "shape": "arrow", "label": "boiling", "size": "small" },
             { "shape": "speechBubble", "label": "Gas", "color": "rose", "fill": "light" }
           ]
@@ -204,7 +256,7 @@ An empty box for students to write or draw in.
       "blocks": [
         { "type": "text", "text": "Plot the temperature of water as you heat it.", "align": "center" },
         { "type": "axes", "xLabel": "time", "yLabel": "temperature" },
-        { "type": "space", "label": "What happens at 100 °C?", "lines": 3 }
+        { "type": "space", "label": "What happens at ==100 °C==? 🌡️", "lines": 3 }
       ]
     }
   ]

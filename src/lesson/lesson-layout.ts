@@ -17,7 +17,17 @@ import { COLOR_PRESETS } from '../board/presets.ts';
 import { contrastRatio } from '../board/color.ts';
 import { emptyBoard, normalizeBoardDocument } from '../board/storage.ts';
 import type { BoardDocument, BoardPage } from '../board/storage.ts';
-import type { ColorName, Lesson, LessonBlock, LessonPage, LessonSize } from './lesson-format.ts';
+import { fitViewport } from '../board/viewport.ts';
+import type { BoardSize, BoardViewport } from '../board/viewport.ts';
+import { parseInline, plainText } from './lesson-format.ts';
+import type {
+  ColorName,
+  Lesson,
+  LessonBlock,
+  LessonIssue,
+  LessonPage,
+  LessonSize,
+} from './lesson-format.ts';
 
 /** The column every page is laid out in, in board units (CSS px at 100% zoom). */
 export const PAGE = { left: 40, top: 40, width: 960, gap: 32 } as const;
@@ -26,6 +36,10 @@ const STROKE = 4;
 const SHAPE_WIDTH: Record<LessonSize, number> = { small: 120, medium: 200, large: 320 };
 const AXES_SIZE: Record<LessonSize, number> = { small: 240, medium: 320, large: 480 };
 const SPACE_LINE = 56;
+/** `==highlight==`: the editor's first highlight colour, with ink that reads on it in any theme. */
+const HIGHLIGHT = { highlightRaw: '#fff176', inkRaw: '#111827' } as const;
+/** Taller than about two 16:9 screens at the column width: worth splitting. */
+export const LONG_PAGE = 1080;
 
 /**
  * Text keeps the colour it is stored with (the board adjusts only lines and shapes to the
@@ -46,12 +60,16 @@ interface Placed {
   height: number;
 }
 
-/** Lays out one page; the commands are ordinary board objects, drawn in the board's layers. */
+type LaidOutPage = Omit<BoardPage, 'id'> & { height: number };
+/**
+ * Lays out one page; the commands are ordinary board objects, drawn in the board's layers.
+ * `height` is how far the content reaches below the page top.
+ */
 export function layoutLessonPage(
   ctx: CanvasRenderingContext2D,
   page: LessonPage,
   dark = false
-): Omit<BoardPage, 'id'> {
+): LaidOutPage {
   darkTheme = dark;
   try {
     return layoutPage(ctx, page);
@@ -59,7 +77,7 @@ export function layoutLessonPage(
     darkTheme = false;
   }
 }
-function layoutPage(ctx: CanvasRenderingContext2D, page: LessonPage): Omit<BoardPage, 'id'> {
+function layoutPage(ctx: CanvasRenderingContext2D, page: LessonPage): LaidOutPage {
   const commands: AtomicCommand[] = [];
   let y = PAGE.top;
   const push = (placed: Placed) => {
@@ -73,7 +91,28 @@ function layoutPage(ctx: CanvasRenderingContext2D, page: LessonPage): Omit<Board
       })
     );
   for (const block of page.blocks) push(layoutBlock(ctx, commands, block, y));
-  return { commands, redoCommands: [], viewport: null };
+  return {
+    commands,
+    redoCommands: [],
+    viewport: null,
+    height: Math.max(0, y - PAGE.gap - PAGE.top),
+  };
+}
+
+/**
+ * How a page opens: the whole column fits the screen if it can (never above 100%, never
+ * below the board's 50% minimum), its top just below the toolbar. A column wider than the
+ * screen at that zoom starts at its left edge.
+ */
+export function lessonViewport(height: number, size: BoardSize): BoardViewport {
+  const bounds = { x: PAGE.left, y: PAGE.top, width: PAGE.width, height: Math.max(1, height) };
+  const { zoom } = fitViewport(bounds, size);
+  const margin = 32 / zoom;
+  const x =
+    PAGE.width * zoom + 64 <= size.width
+      ? PAGE.left + PAGE.width / 2
+      : PAGE.left - margin + size.width / 2 / zoom;
+  return { center: { x, y: PAGE.top - margin + size.height / 2 / zoom }, zoom };
 }
 
 function layoutBlock(
@@ -124,16 +163,12 @@ function makeText(
 ): { object: TextObject; width: number; height: number } | null {
   if (!content.trim()) return null;
   const align = style.align ?? 'left';
-  const run = (text: string): TextRun => ({
-    text,
-    fontSize: style.size,
-    inkRaw: style.inkRaw ?? ink(style.color ?? 'graphite'),
-    bold: Boolean(style.bold),
-    italic: false,
-  });
   const paragraphs = wrapParagraphs(
     ctx,
-    content.split('\n').map((line) => ({ align, runs: line.trim() ? [run(line)] : [] })),
+    content.split('\n').map((line) => ({
+      align,
+      runs: line.trim() ? inlineRuns(line, style) : [],
+    })),
     width
   ).map((paragraph): TextParagraph => {
     // Text objects keep one line per paragraph: blank lines stay empty at the same size,
@@ -152,6 +187,17 @@ function makeText(
       y,
     };
   return { object, width: bounds.width, height: bounds.height };
+}
+/** A line's text runs, with its `**bold**`, `*italic*` and `==highlight==` parts. */
+function inlineRuns(line: string, style: TextStyle): TextRun[] {
+  return parseInline(line).map((span) => ({
+    text: span.text,
+    fontSize: style.size,
+    inkRaw: style.inkRaw ?? ink(style.color ?? 'graphite'),
+    bold: Boolean(style.bold) || span.bold,
+    italic: span.italic,
+    ...(span.highlight ? HIGHLIGHT : {}),
+  }));
 }
 function addText(
   ctx: CanvasRenderingContext2D,
@@ -210,9 +256,15 @@ function layoutTableBlock(
   let widths = Array.from({ length: columns }, (_, column) => {
     let widest = 0;
     block.rows.forEach((row, r) => {
-      ctx.font = textFont({ text: '', fontSize: size, inkRaw, bold: bold(r), italic: false });
-      for (const line of row[column].split('\n'))
-        widest = Math.max(widest, ctx.measureText(line).width);
+      // Measure each span in its own font: **bold** words are wider than plain ones.
+      for (const line of row[column].split('\n')) {
+        let width = 0;
+        for (const span of parseInline(line, { bold: bold(r), italic: false, highlight: false })) {
+          ctx.font = textFont({ ...span, fontSize: size, inkRaw });
+          width += ctx.measureText(span.text).width;
+        }
+        widest = Math.max(widest, width);
+      }
     });
     return Math.min(480, Math.max(80, Math.ceil(widest) + TABLE_PADDING * 2 + 2));
   });
@@ -232,9 +284,7 @@ function layoutTableBlock(
         cell.split('\n').map(
           (line): TextParagraph => ({
             align: 'left',
-            runs: line.trim()
-              ? [{ text: line, fontSize: size, inkRaw, bold: bold(r), italic: false }]
-              : [],
+            runs: line.trim() ? inlineRuns(line, { size, bold: bold(r) }) : [],
           })
         )
       ),
@@ -264,15 +314,18 @@ function layoutShapes(
         bold: false,
         italic: false,
       });
-      const widest = Math.max(...item.label.split(/\s+/u).map((w) => ctx.measureText(w).width));
-      const whole = ctx.measureText(item.label).width;
+      const label = plainText(item.label);
+      const widest = Math.max(...label.split(/\s+/u).map((w) => ctx.measureText(w).width));
+      const whole = ctx.measureText(label).width;
       ctx.restore();
       width = Math.max(width, Math.min(SHAPE_WIDTH.large, Math.ceil(Math.max(whole, widest)) + 16));
     }
-    const height =
-      item.shape === 'line' || item.shape === 'arrow'
-        ? 48
-        : Math.round(width * (item.shape === 'triangle' ? 0.8 : 0.6));
+    if (item.shape === 'line' || item.shape === 'arrow') return { ...item, width, height: 48 };
+    // A box grows taller until its label fits inside the part of it that can hold text.
+    const room = labelRoom(item.shape, width);
+    const label = makeText(ctx, item.label, 0, 0, room.width, labelStyle(item));
+    const base = Math.round(width * (item.shape === 'triangle' ? 0.8 : 0.6));
+    const height = label ? Math.max(base, Math.ceil((label.height + 16) / room.share)) : base;
     return { ...item, width, height };
   });
   // Rows left to right, wrapping at the page width; items are centred in their row's height.
@@ -329,12 +382,15 @@ function layoutShapes(
         };
         commands.push({ type: 'shape-set', object: shape });
         // The label is centred inside the shape's body.
-        const label = makeText(ctx, item.label, x + 12, itemTop, item.width - 24, {
-          size: TEXT_SIZE.detail,
-          align: 'center',
-          // Near-black reads on paper and light tints alike; a solid fill picks its own.
-          ...(item.fill === 'solid' ? { inkRaw: labelOn(inkRaw) } : {}),
-        });
+        const room = labelRoom(item.shape, item.width);
+        const label = makeText(
+          ctx,
+          item.label,
+          x + (item.width - room.width) / 2,
+          itemTop,
+          room.width,
+          labelStyle(item)
+        );
         if (label) {
           // A triangle's centre of mass sits lower; a speech bubble's body is its top 78%.
           const middle =
@@ -350,6 +406,24 @@ function layoutShapes(
     y += rowHeight + gap / 2;
   }
   return { height: y - gap / 2 - top };
+}
+
+/**
+ * The part of a box shape that can hold its label: its width, and the share of the shape's
+ * height it covers (a speech bubble's body is its top 78%; an ellipse or triangle narrows).
+ */
+function labelRoom(shape: string, width: number): { width: number; share: number } {
+  if (shape === 'ellipse') return { width: width * 0.72, share: 0.72 };
+  if (shape === 'triangle') return { width: width * 0.5, share: 0.45 };
+  return { width: width - 24, share: shape === 'speechBubble' ? 0.78 : 1 };
+}
+function labelStyle(item: { color: ColorName; fill: string }): TextStyle {
+  return {
+    size: TEXT_SIZE.detail,
+    align: 'center',
+    // Near-black reads on paper and light tints alike; a solid fill picks its own.
+    ...(item.fill === 'solid' ? { inkRaw: labelOn(ink(item.color)) } : {}),
+  };
 }
 
 /** A number in a label: at most six decimals, without trailing zeros. */
@@ -482,13 +556,20 @@ function layoutSpace(
 export function buildLessonBoard(
   ctx: CanvasRenderingContext2D,
   lesson: Lesson,
-  options: { fallbackName: string; template: boolean; dark?: boolean }
-): BoardDocument {
+  options: { fallbackName: string; template: boolean; dark?: boolean; size?: BoardSize }
+): { board: BoardDocument; warnings: LessonIssue[] } {
   const board = emptyBoard(lesson.title || options.fallbackName);
-  const pages: BoardPage[] = lesson.pages.map((page, index) => ({
-    id: index === 0 ? board.pages[0].id : crypto.randomUUID(),
-    ...layoutLessonPage(ctx, page, options.dark),
-  }));
+  const warnings: LessonIssue[] = [];
+  const pages: BoardPage[] = lesson.pages.map((page, index) => {
+    const { height, ...laidOut } = layoutLessonPage(ctx, page, options.dark);
+    const path = `pages[${index}]`;
+    if (height > LONG_PAGE) warnings.push({ path, key: 'lessonLongPage', params: { path } });
+    return {
+      id: index === 0 ? board.pages[0].id : crypto.randomUUID(),
+      ...laidOut,
+      viewport: options.size ? lessonViewport(height, options.size) : null,
+    };
+  });
   const first = pages[0];
   const document = normalizeBoardDocument({
     ...board,
@@ -501,5 +582,5 @@ export function buildLessonBoard(
     ...(options.template ? { template: true } : {}),
   });
   if (!document) throw new Error('invalidLesson');
-  return document;
+  return { board: document, warnings };
 }

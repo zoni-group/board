@@ -33,12 +33,21 @@ describe('instructions for chatbots', () => {
       const result = parseLesson(example);
       expect(result.ok, JSON.stringify(result.issues)).toBe(true);
       expect(result.warnings).toEqual([]);
-      const board = buildLessonBoard(measuring(), result.lesson, {
+      const { board, warnings } = buildLessonBoard(measuring(), result.lesson, {
         fallbackName: 'Board',
         template: true,
       });
       expect(board.pages).toHaveLength(result.lesson.pages.length);
+      expect(warnings).toEqual([]);
     }
+  });
+  it('teaches how to make a good lesson, and shows it in the examples', () => {
+    expect(instructions).toContain('## How to make a good lesson');
+    expect(instructions).toContain('"Answers"');
+    expect(instructions).toContain('https://board.zoni.edu/lesson-format/v1.json');
+    const all = examples.join('\n');
+    for (const marker of [/\*\*\S/, /(^|[^*])\*[^*\s]/m, /==\S/]) expect(all).toMatch(marker);
+    expect(examples.some((example) => /"title": "Answers"/.test(example))).toBe(true);
   });
   it('documents every block type, shape and color the app accepts', () => {
     for (const name of [...BLOCK_TYPES, ...SHAPE_NAMES, ...COLOR_NAMES])

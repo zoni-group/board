@@ -1278,6 +1278,7 @@ for (const [id, icon] of [
     addPage,
     insertPdf,
     freeUpSpace,
+    boardSize,
   });
   const pageNav = createPageNav({
     nav: requireElement('pageNav', 'nav'),

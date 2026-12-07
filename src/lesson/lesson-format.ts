@@ -14,7 +14,7 @@ export const LESSON_LIMITS = {
   text: 2000,
   bullets: 30,
   bullet: 300,
-  columns: 20,
+  columns: 12,
   rows: 50,
   cell: 200,
   shapes: 12,
@@ -92,6 +92,81 @@ export type LessonResult =
   | { ok: false; issues: LessonIssue[] };
 
 const MAX_ISSUES = 10;
+
+/** A piece of text with the emphasis its markers gave it. */
+export interface InlineSpan {
+  text: string;
+  bold: boolean;
+  italic: boolean;
+  highlight: boolean;
+}
+type Emphasis = Omit<InlineSpan, 'text'>;
+const MARKERS = [
+  ['**', 'bold'],
+  ['==', 'highlight'],
+  ['*', 'italic'],
+] as const;
+
+/**
+ * Splits `**bold**`, `*italic*` and `==highlight==` (nestable) into spans. A marker counts only
+ * when it hugs text, like Markdown: "3 * 4" and an unmatched "**" stay as written.
+ */
+export function parseInline(
+  text: string,
+  style: Emphasis = { bold: false, italic: false, highlight: false }
+): InlineSpan[] {
+  const spans: InlineSpan[] = [];
+  let plain = '';
+  const flush = () => {
+    if (plain) spans.push({ text: plain, ...style });
+    plain = '';
+  };
+  let i = 0;
+  while (i < text.length) {
+    const found = MARKERS.find(([marker]) => text.startsWith(marker, i));
+    if (found) {
+      const [marker, key] = found;
+      const start = i + marker.length;
+      let end = -1;
+      if (start < text.length && !/\s/u.test(text[start]))
+        for (let j = text.indexOf(marker, start + 1); j >= 0; j = text.indexOf(marker, j + 1)) {
+          // A single "*" is not half of a "**", and the text before a closing marker is not space.
+          if (marker === '*' && (text[j + 1] === '*' || text[j - 1] === '*')) continue;
+          if (!/\s/u.test(text[j - 1])) {
+            end = j;
+            break;
+          }
+        }
+      if (end > start) {
+        flush();
+        spans.push(...parseInline(text.slice(start, end), { ...style, [key]: true }));
+        i = end + marker.length;
+        continue;
+      }
+    }
+    plain += text[i++];
+  }
+  flush();
+  // Neighbours with the same emphasis merge.
+  return spans.reduce<InlineSpan[]>((merged, span) => {
+    const last = merged.at(-1);
+    if (
+      last &&
+      last.bold === span.bold &&
+      last.italic === span.italic &&
+      last.highlight === span.highlight
+    )
+      last.text += span.text;
+    else merged.push({ ...span });
+    return merged;
+  }, []);
+}
+/** The text a reader sees, without emphasis markers. */
+export function plainText(text: string): string {
+  return parseInline(text)
+    .map((span) => span.text)
+    .join('');
+}
 
 class Problems {
   issues: LessonIssue[] = [];
@@ -336,8 +411,9 @@ function text(
     return '';
   }
   const cleaned = clean(value);
-  if (cleaned.length > max) problems.add(path, 'lessonTooLong', { max });
-  else if (required && !cleaned) problems.add(path, 'lessonEmpty');
+  // Limits count what the reader sees, not emphasis markers.
+  if (plainText(cleaned).length > max) problems.add(path, 'lessonTooLong', { max });
+  else if (required && !plainText(cleaned).trim()) problems.add(path, 'lessonEmpty');
   return cleaned;
 }
 function list(

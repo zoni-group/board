@@ -4,25 +4,43 @@
   "title": "Matemáticas: Las fracciones",
   "pages": [
     {
-      "title": "¿Qué es una fracción?",
+      "title": "¿Qué es una fracción? 🍕",
       "blocks": [
+        { "type": "text", "text": "Al final podrás:", "bold": true },
+        {
+          "type": "bullets",
+          "items": [
+            "leer y escribir fracciones",
+            "ubicar fracciones en la recta numérica",
+            "comparar fracciones con el mismo numerador"
+          ]
+        },
         {
           "type": "text",
-          "text": "Una fracción es una parte de un entero dividido en partes iguales."
+          "text": "Una fracción es una parte de un entero dividido en ==partes iguales==."
         },
         {
           "type": "bullets",
           "items": [
-            "El numerador (arriba) dice cuántas partes tomamos.",
-            "El denominador (abajo) dice en cuántas partes dividimos el entero."
+            "El **numerador** (arriba) dice cuántas partes tomamos.",
+            "El **denominador** (abajo) dice en cuántas partes dividimos."
           ]
-        },
+        }
+      ]
+    },
+    {
+      "title": "En la recta numérica",
+      "blocks": [
         {
           "type": "numberLine",
           "from": 0,
           "to": 1,
           "step": 0.25,
           "labels": ["0", "1/4", "1/2", "3/4", "1"]
+        },
+        {
+          "type": "text",
+          "text": "Ejemplo: en *3/4* dividimos el entero en **4** partes y tomamos **3**."
         }
       ]
     },
@@ -55,6 +73,10 @@
           "size": "large",
           "bold": true,
           "align": "center"
+        },
+        {
+          "type": "text",
+          "text": "Con el mismo numerador, ==más partes== quiere decir partes **más pequeñas**."
         }
       ]
     },
@@ -71,6 +93,21 @@
           ]
         },
         { "type": "space", "label": "Dibuja una pizza y colorea 3/8.", "lines": 4 }
+      ]
+    },
+    {
+      "title": "Respuestas",
+      "blocks": [
+        { "type": "text", "text": "**1/2** es más grande que 1/4." },
+        {
+          "type": "table",
+          "rows": [
+            ["Fracción", "Se lee", "¿Mayor o menor que 1/2?"],
+            ["1/3", "un tercio", "**menor**"],
+            ["3/4", "tres cuartos", "**mayor**"],
+            ["2/8", "dos octavos", "**menor**"]
+          ]
+        }
       ]
     }
   ]

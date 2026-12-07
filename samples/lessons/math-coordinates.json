@@ -6,11 +6,20 @@
     {
       "title": "The coordinate plane",
       "blocks": [
+        { "type": "text", "text": "By the end you can:", "bold": true },
+        {
+          "type": "bullets",
+          "items": [
+            "read and write a point as **(x, y)**",
+            "plot points with negative numbers",
+            "name the four **quadrants**"
+          ]
+        },
         {
           "type": "text",
-          "text": "A point is written as (x, y): first go across, then go up or down."
+          "text": "A point is written as ==(x, y)==: first go **across**, then go **up or down**."
         },
-        { "type": "axes", "size": "large", "xLabel": "x", "yLabel": "y" }
+        { "type": "axes", "size": "medium", "xLabel": "x", "yLabel": "y" }
       ]
     },
     {
@@ -20,9 +29,19 @@
         {
           "type": "bullets",
           "items": [
-            "Right of 0 is positive: x > 0",
-            "Left of 0 is negative: x < 0",
+            "Right of 0 is **positive**: x > 0",
+            "Left of 0 is **negative**: x < 0",
             "Up is positive y, down is negative y"
+          ]
+        },
+        {
+          "type": "table",
+          "rows": [
+            ["Quadrant", "x", "y"],
+            ["I", "+", "+"],
+            ["II", "−", "+"],
+            ["III", "−", "−"],
+            ["IV", "+", "−"]
           ]
         }
       ]
@@ -41,6 +60,21 @@
           ]
         },
         { "type": "axes", "size": "medium", "xLabel": "x", "yLabel": "y" }
+      ]
+    },
+    {
+      "title": "Answers",
+      "blocks": [
+        {
+          "type": "table",
+          "rows": [
+            ["Point", "(x, y)", "Quadrant"],
+            ["A", "(2, 3)", "**I**"],
+            ["B", "(-4, 1)", "**II**"],
+            ["C", "(-2, -3)", "**III**"],
+            ["D", "(5, -2)", "**IV**"]
+          ]
+        }
       ]
     }
   ]

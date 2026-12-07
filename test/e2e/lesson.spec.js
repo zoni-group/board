@@ -40,14 +40,15 @@ test('imports a pasted chatbot answer as a laid-out lesson template', async ({ p
   );
   await expect(page.locator('#boardName')).toHaveText('Fractions: halves and quarters');
   await expect(page.locator('#boardTemplateBadge')).toBeVisible();
-  await expect(page.locator('#pageMenuButton')).toHaveText('1 / 3');
+  const pages = JSON.parse(example).pages.length;
+  await expect(page.locator('#pageMenuButton')).toHaveText(`1 / ${pages}`);
   const board = await current(page);
   expect(board.template).toBe(true);
-  expect(board.pages).toHaveLength(3);
-  const kinds = board.commands.map((command) => command.type);
+  expect(board.pages).toHaveLength(pages);
+  const kinds = board.pages.flatMap((p) => p.commands.map((command) => command.type));
   expect(kinds).toContain('text-set');
   expect(kinds).toContain('shape-set');
-  expect(board.pages[2].commands.some((c) => c.object?.kind === 'table')).toBe(true);
+  expect(board.pages.some((p) => p.commands.some((c) => c.object?.kind === 'table'))).toBe(true);
   expect((await library(page)).boards).toHaveLength(before + 1);
   // The page is drawn: the title's ink shows near the top left.
   const inked = await page.locator('#pad').evaluate((canvas) => {
@@ -154,4 +155,74 @@ test('translates the lesson import', async ({ page }) => {
     'title: falta',
     'pages: vacío',
   ]);
+});
+
+test('asks before importing a lesson with skipped parts, and again after an edit', async ({
+  page,
+}) => {
+  const before = (await library(page)).boards.length;
+  const panel = await openImport(page);
+  const field = panel.getByRole('textbox');
+  const lessonWith = (title) =>
+    JSON.stringify({
+      format: 'zoni-lesson',
+      version: 1,
+      title,
+      pages: [
+        {
+          title: 'One',
+          blocks: [
+            { type: 'video', url: 'x' },
+            { type: 'text', text: 'Hi' },
+          ],
+        },
+      ],
+    });
+  await field.fill(lessonWith('Skipped parts'));
+  await panel.getByRole('button', { name: 'Import', exact: true }).click();
+  const notices = panel.locator('.lesson-import-problems');
+  await expect(notices).toContainText('Some parts need attention');
+  await expect(notices.locator('li')).toHaveText([
+    'pages[0].blocks[0]: "video" is not supported, skipped',
+  ]);
+  expect((await library(page)).boards).toHaveLength(before);
+  // Editing the text asks again.
+  await field.fill(lessonWith('Skipped parts, edited'));
+  await expect(notices).toBeHidden();
+  await expect(panel.getByRole('button', { name: 'Import', exact: true })).toBeVisible();
+  await panel.getByRole('button', { name: 'Import', exact: true }).click();
+  await panel.getByRole('button', { name: 'Import anyway', exact: true }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(page.locator('#boardName')).toHaveText('Skipped parts, edited');
+  expect((await library(page)).boards).toHaveLength(before + 1);
+});
+
+test('opens each lesson page fitted to the screen', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Phones show the column at the minimum zoom');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const panel = await openImport(page);
+  await panel.getByRole('textbox').fill(
+    JSON.stringify({
+      format: 'zoni-lesson',
+      version: 1,
+      title: 'Fitted',
+      pages: [
+        {
+          title: 'Tall page',
+          blocks: [
+            { type: 'space', lines: 6 },
+            { type: 'space', lines: 4 },
+          ],
+        },
+        { title: 'Short page', blocks: [{ type: 'text', text: 'Hello' }] },
+      ],
+    })
+  );
+  await panel.getByRole('button', { name: 'Import', exact: true }).click();
+  await expect(panel).toHaveCount(0);
+  const zoom = Number((await page.locator('#zoomReset').textContent()).replace('%', ''));
+  expect(zoom).toBeLessThan(100);
+  expect(zoom).toBeGreaterThanOrEqual(50);
+  await page.locator('#nextPage').click();
+  await expect(page.locator('#zoomReset')).toHaveText('100%');
 });

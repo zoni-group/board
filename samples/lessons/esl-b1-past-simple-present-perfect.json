@@ -4,6 +4,27 @@
   "title": "ESL B1: Past simple or present perfect?",
   "pages": [
     {
+      "title": "Past simple or present perfect?",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "By the end you can:",
+          "bold": true
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "choose between the **past simple** and the **present perfect**",
+            "use *ago*, *since* and *for* correctly"
+          ]
+        },
+        {
+          "type": "text",
+          "text": "Warm-up: have you ever been to another country? ✈️"
+        }
+      ]
+    },
+    {
       "title": "Two tenses, two ideas",
       "blocks": [
         {
@@ -11,8 +32,11 @@
           "rows": [
             ["Past simple", "Present perfect"],
             ["A finished time in the past", "Life experience, or a time that is not finished"],
-            ["I visited Paris in 2019.", "I have visited Paris twice."],
-            ["She lost her keys yesterday.", "She has lost her keys. (She can't find them now.)"],
+            ["I ==visited== Paris in **2019**.", "I ==have visited== Paris **twice**."],
+            [
+              "She ==lost== her keys **yesterday**.",
+              "She ==has lost== her keys. *(She can't find them now.)*"
+            ],
             ["yesterday, last week, in 2019, ago", "ever, never, already, yet, just, since, for"]
           ]
         }
@@ -41,7 +65,11 @@
               "fill": "light",
               "size": "large"
             },
-            { "shape": "arrow", "label": "since 2023", "size": "small" },
+            {
+              "shape": "arrow",
+              "label": "since 2023",
+              "size": "small"
+            },
             {
               "shape": "rectangle",
               "label": "I have lived here for two years.",
@@ -71,6 +99,22 @@
           "type": "space",
           "label": "Write two sentences about your life: one past simple, one present perfect.",
           "lines": 3
+        }
+      ]
+    },
+    {
+      "title": "Answers",
+      "blocks": [
+        {
+          "type": "bullets",
+          "numbered": true,
+          "items": [
+            "I **saw** that film last night.",
+            "**Have** you ever **tried** sushi?",
+            "We **have lived** in Miami since 2020.",
+            "He **finished** his homework an hour ago.",
+            "They **haven't arrived** yet."
+          ]
         }
       ]
     }

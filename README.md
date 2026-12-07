@@ -474,16 +474,27 @@ for AI, and the app sends nothing anywhere: it only reads the text the teacher p
   Parsing (`src/lesson/lesson-format.ts`) tolerates code fences and text around the JSON,
   ignores unknown fields and skips unknown blocks; layout is in `src/lesson/lesson-layout.ts`.
   Every object then passes the same checks as any stored board.
+- **Emphasis:** `**bold**`, `*italic*` and `==highlight==` inside text, list items, table cells
+  and labels become formatted text the teacher can still edit (highlights use the editor's
+  yellow, with dark ink in either theme).
+- **Fitted pages:** each page opens zoomed to fit the screen (100% at most, 50% at least),
+  its top below the toolbar. Box shapes grow to hold their labels; tables have at most 12
+  columns.
 - **Problems** are listed in the panel with the JSON path of each field, and **Copy problems**
-  copies them in English, ready to paste back to the chatbot.
+  copies them in English, ready to paste back to the chatbot. Lessons that would import with
+  skipped parts or very long pages first list them, with **Import anyway**.
+- **Lesson quality:** `llms.txt` asks chatbots for a goals page, a warm-up → present →
+  practise → check path, short text, one idea per page, emoji as small pictures and an
+  "Answers" page, and to state assumed age and level instead of asking.
 - **Published instructions:** `public/llms.txt` is the single source. `public/ai/index.html`
   is generated from it (`npm run docs:ai`), and `public/lesson-format/v1.json` is the JSON
   Schema. Unit tests fail if the page, the schema's limits or the examples drift from what
   the parser accepts.
 - Lessons written by AI can contain mistakes: teachers should review them before class.
 - **Sample lessons** in `samples/lessons/` (ESL A1/A2/B1, maths, science, and one in
-  Spanish) can be imported with **Choose file…** to try the feature; a unit test keeps them
-  valid. They are not published with the app.
+  Spanish) can be imported with **Choose file…** to try the feature. They follow the
+  guidance in `llms.txt` (goals first, emphasis, emoji, an answer key last), and a unit test
+  keeps them valid. They are not published with the app.
 
 ## Pages
 
