@@ -72,3 +72,33 @@ test('inserts a PDF without a connection; the PDF reader comes from the precache
   await expect(page.locator('#status')).toContainText('Inserted 2 pages from the PDF');
   await expect(page.locator('#pageMenuButton')).toHaveText('2 / 3');
 });
+
+test('imports a chatbot lesson without a connection; the instructions come from the precache', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/');
+  await expect(page.locator('#boards')).toBeEnabled();
+  await waitUntilControlled(page);
+
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator('#boards')).toBeEnabled();
+  expect(
+    await page.evaluate(async () =>
+      (await (await fetch('/llms.txt')).text()).includes('zoni-lesson')
+    )
+  ).toBe(true);
+  await boardAction(page, 'importLesson');
+  const panel = page.locator('.lesson-import-panel');
+  await panel.getByRole('textbox').fill(
+    JSON.stringify({
+      format: 'zoni-lesson',
+      version: 1,
+      title: 'Offline lesson',
+      pages: [{ title: 'One', blocks: [{ type: 'text', text: 'Hello' }] }],
+    })
+  );
+  await panel.getByRole('button', { name: 'Import', exact: true }).click();
+  await expect(page.locator('#boardName')).toHaveText('Offline lesson');
+});

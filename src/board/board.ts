@@ -124,6 +124,7 @@ import {
   IconPdf,
   IconLock,
   IconTemplate,
+  IconLesson,
   IconDuplicate,
 } from '../icons.ts';
 
@@ -184,6 +185,7 @@ for (const [id, icon] of [
   ['exportBoard', IconExport],
   ['exportAllBoards', IconExportAll],
   ['importBoards', IconImport],
+  ['importLesson', IconLesson],
   ['insertPdf', IconInsertPdf],
   ['save', IconImage],
   ['savePdf', IconPdf],
@@ -1276,6 +1278,7 @@ for (const [id, icon] of [
     addPage,
     insertPdf,
     freeUpSpace,
+    boardSize,
   });
   const pageNav = createPageNav({
     nav: requireElement('pageNav', 'nav'),

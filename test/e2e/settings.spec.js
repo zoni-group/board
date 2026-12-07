@@ -49,7 +49,7 @@ test('opens Settings from the Board menu without adding toolbar buttons', async 
   await expect(page.locator('.board-action-strip > button')).toHaveCount(7);
   await page.locator('#boards').click();
   // Start a copy shows only on a template, and the arrow keys skip it while hidden.
-  await expect(page.locator('#boardMenu .menu-item:visible')).toHaveCount(13);
+  await expect(page.locator('#boardMenu .menu-item:visible')).toHaveCount(14);
   await expect(page.locator('#copyTemplate')).toBeHidden();
   await page.keyboard.press('End');
   await expect(page.locator('#clear')).toBeFocused();

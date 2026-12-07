@@ -1,0 +1,121 @@
+{
+  "format": "zoni-lesson",
+  "version": 1,
+  "title": "ESL A1: Greetings and introductions",
+  "pages": [
+    {
+      "title": "Hello! 👋",
+      "blocks": [
+        { "type": "text", "text": "By the end you can:", "bold": true },
+        {
+          "type": "bullets",
+          "items": [
+            "say **hello** and **goodbye**",
+            "introduce yourself in five sentences",
+            "choose a **formal** or **informal** greeting"
+          ]
+        },
+        {
+          "type": "shapes",
+          "items": [
+            {
+              "shape": "speechBubble",
+              "label": "Hi! I'm Ana.",
+              "color": "blue",
+              "fill": "light",
+              "size": "large"
+            },
+            {
+              "shape": "speechBubble",
+              "label": "Nice to meet you!",
+              "color": "green",
+              "fill": "light",
+              "size": "large"
+            }
+          ]
+        },
+        { "type": "text", "text": "Warm-up: say hello to three classmates." }
+      ]
+    },
+    {
+      "title": "Formal or informal?",
+      "blocks": [
+        {
+          "type": "table",
+          "rows": [
+            ["Formal 👔", "Informal 😊"],
+            ["🌅 Good morning.", "👋 Hi!"],
+            ["How do you do?", "How are you?"],
+            ["It's a pleasure to meet you.", "Nice to meet you."],
+            ["Goodbye.", "See you later!"]
+          ]
+        },
+        {
+          "type": "text",
+          "text": "Use **formal** greetings with teachers and new people at work. Use **informal** greetings with friends and family."
+        }
+      ]
+    },
+    {
+      "title": "Introduce yourself",
+      "blocks": [
+        {
+          "type": "bullets",
+          "numbered": true,
+          "items": [
+            "==My name is== ...",
+            "==I'm from== ...",
+            "==I live in== ...",
+            "==I'm a== student. / ==I work as a== ...",
+            "==I like== ..."
+          ]
+        },
+        {
+          "type": "text",
+          "text": "Ask a partner: *What's your name? Where are you from?*",
+          "color": "blue",
+          "bold": true
+        }
+      ]
+    },
+    {
+      "title": "Practice",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Formal or informal? Write **F** or **I**."
+        },
+        {
+          "type": "bullets",
+          "numbered": true,
+          "items": [
+            "Good morning, Mr Lee.",
+            "Hi, Tom!",
+            "See you later!",
+            "It's a pleasure to meet you."
+          ]
+        },
+        {
+          "type": "space",
+          "label": "Write three sentences about yourself.",
+          "lines": 4
+        }
+      ]
+    },
+    {
+      "title": "Answers",
+      "blocks": [
+        {
+          "type": "bullets",
+          "numbered": true,
+          "items": [
+            "**F**: Good morning, Mr Lee.",
+            "**I**: Hi, Tom!",
+            "**I**: See you later!",
+            "**F**: It's a pleasure to meet you."
+          ]
+        }
+      ]
+    }
+  ]
+}

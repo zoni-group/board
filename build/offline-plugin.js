@@ -2,8 +2,16 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 
-/** Public files the app never requests while running. */
-const EXCLUDED_PUBLIC = [/^CNAME$/, /(^|\/)[^/]*-og-[^/]*\.(jpe?g|png)$/i];
+/**
+ * Public files the app never requests while running. The AI lesson pages are for chatbots
+ * reading the site; llms.txt stays cached because Import lesson… copies it.
+ */
+const EXCLUDED_PUBLIC = [
+  /^CNAME$/,
+  /(^|\/)[^/]*-og-[^/]*\.(jpe?g|png)$/i,
+  /^ai\//,
+  /^lesson-format\//,
+];
 
 /**
  * Build the sorted, de-duplicated list of root-relative URLs to precache.

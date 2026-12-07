@@ -50,9 +50,10 @@ export function wrapParagraphs(
     };
     const append = (run: TextRun, text: string, measured: number) => {
       const previous = line.at(-1);
+      // Same formatting on both sides: a mark only one of them has (a highlight) keeps them apart.
       if (
         previous &&
-        Object.keys(run).every(
+        Object.keys({ ...previous, ...run }).every(
           (key) => key === 'text' || run[key as keyof TextRun] === previous[key as keyof TextRun]
         )
       )

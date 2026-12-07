@@ -1573,6 +1573,16 @@ button.destructive { color:var(--danger-fg); }
 .settings-field { display:flex; flex-direction:column; gap:6px; }
 .settings-label { font-size:12px; font-weight:600; }
 .settings-input { width:100%; min-width:0; padding:8px 10px; border:1px solid var(--border); border-radius:8px; background:var(--canvas-bg); color:var(--btn-fg); font:inherit; font-size:14px; user-select:text; }
+
+/* Import lesson…: paste a chatbot's lesson, or pick its file. */
+.lesson-import-panel .board-content-body { display:flex; flex-direction:column; gap:10px; }
+.lesson-import-panel .board-content-body p { margin:0; }
+.lesson-import-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.lesson-import-text { width:100%; min-width:0; min-height:140px; resize:vertical; padding:8px 10px; border:1px solid var(--border); border-radius:8px; background:var(--canvas-bg); color:var(--btn-fg); font:13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; user-select:text; }
+.lesson-import-check { display:inline-flex; align-items:center; gap:6px; margin-left:auto; font-size:14px; cursor:pointer; }
+.lesson-import-problems { padding:8px 10px; border:1px solid color-mix(in srgb, #dc2626 45%, var(--border)); border-radius:8px; font-size:14px; }
+.lesson-import-problems[hidden] { display:none; }
+.lesson-import-problems ul { margin:6px 0 8px; padding-left:20px; max-height:140px; overflow:auto; user-select:text; }
 .settings-choices { display:flex; gap:2px; padding:2px; border:1px solid var(--border); border-radius:10px; background:var(--btn-bg); }
 .settings-choice { flex:1 1 0; min-width:0; min-height:34px; padding:4px 6px; display:flex; align-items:center; justify-content:center; gap:6px; border:0; border-radius:8px; background:transparent; font-size:12px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .settings-choice:disabled { opacity:.4; cursor:default; }

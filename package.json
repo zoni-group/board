@@ -16,6 +16,7 @@
     "test:unit": "vitest run test/unit",
     "test:smoke": "vitest run test/smoke",
     "typecheck": "tsc --noEmit",
+    "docs:ai": "node build/ai-page.js",
     "test:e2e": "playwright test",
     "test:e2e:offline": "npm run build && playwright test -c playwright.offline.config.js"
   },

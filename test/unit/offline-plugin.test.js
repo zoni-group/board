@@ -19,6 +19,9 @@ describe('buildPrecacheList', () => {
     'web-app-manifest-192x192.png',
     'img/vb_logo_dark.svg',
     'img/zoni-board-og-1200x630.jpg',
+    'llms.txt',
+    'ai/index.html',
+    'lesson-format/v1.json',
   ];
 
   it('includes the shell, lazy chunks and app icons as root URLs', () => {
@@ -33,6 +36,7 @@ describe('buildPrecacheList', () => {
         '/favicon_ligth.svg',
         '/web-app-manifest-192x192.png',
         '/img/vb_logo_dark.svg',
+        '/llms.txt',
       ])
     );
   });
@@ -43,6 +47,13 @@ describe('buildPrecacheList', () => {
     expect(urls).not.toContain('/img/zoni-board-og-1200x630.jpg');
     expect(urls).not.toContain('/assets/index-abc.js.map');
     expect(urls).not.toContain('/sw.js');
+  });
+
+  it('leaves out the pages written for chatbots, but keeps the instructions Import lesson copies', () => {
+    const urls = buildPrecacheList(bundle, publicFiles);
+    expect(urls).not.toContain('/ai/index.html');
+    expect(urls).not.toContain('/lesson-format/v1.json');
+    expect(urls).toContain('/llms.txt');
   });
 
   it('is sorted and de-duplicated', () => {
