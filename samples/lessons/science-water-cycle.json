@@ -1,0 +1,56 @@
+{
+  "format": "zoni-lesson",
+  "version": 1,
+  "title": "Science: The water cycle",
+  "pages": [
+    {
+      "title": "Water moves in a cycle",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "The Sun heats water. It goes up into the sky, falls as rain, and flows back to the sea."
+        },
+        {
+          "type": "shapes",
+          "items": [
+            { "shape": "ellipse", "label": "Sea", "color": "blue", "fill": "light" },
+            { "shape": "arrow", "label": "evaporation", "size": "small" },
+            { "shape": "speechBubble", "label": "Clouds", "color": "slate", "fill": "light" },
+            { "shape": "arrow", "label": "rain", "size": "small" },
+            { "shape": "triangle", "label": "Mountains", "color": "green", "fill": "light" }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Key words",
+      "blocks": [
+        {
+          "type": "table",
+          "rows": [
+            ["Word", "What happens"],
+            ["Evaporation", "Heat turns liquid water into water vapour."],
+            ["Condensation", "Water vapour cools and makes clouds."],
+            ["Precipitation", "Water falls as rain, snow or hail."],
+            ["Collection", "Water gathers in rivers, lakes and the sea."]
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Check your understanding",
+      "blocks": [
+        {
+          "type": "bullets",
+          "numbered": true,
+          "items": [
+            "What makes water evaporate?",
+            "Why do clouds form high in the sky?",
+            "Where does rain go after it falls?"
+          ]
+        },
+        { "type": "space", "label": "Draw the water cycle and label the four stages.", "lines": 6 }
+      ]
+    }
+  ]
+}

@@ -19,6 +19,8 @@ What it does:
 - images, formatted tables, and video cards through the Text button's **Add object** picker
 - undo, redo, clear, PNG download, and PDF import/export (one board page per PDF page)
 - multiple named boards with local autosave in IndexedDB and portable `.zoniboard` backups
+- AI lessons: a teacher's own chatbot writes a lesson from the instructions at `/ai`, and
+  **Import lesson…** lays it out as a new board, at no AI cost to Zoni
 - per-board paper (blank, grid, lined, dotted; paper colors), a Light/Dark/System theme choice, and
   storage details in **Settings**
 - English/Spanish language toggle
@@ -38,10 +40,16 @@ What it does:
 ```txt
 .
 ├─ index.html
+├─ build/          # offline service worker plugin, /ai page generator
 ├─ public/
-│  └─ img/
+│  ├─ ai/           # /ai: lesson instructions for chatbots (generated from llms.txt)
+│  ├─ img/
+│  ├─ lesson-format/ # JSON Schema of the lesson format
+│  └─ llms.txt      # the same instructions as plain text
+├─ samples/lessons/ # example lessons to import
 ├─ src/
 │  ├─ board/
+│  ├─ lesson/       # lesson format parser and layout
 │  ├─ shared/
 │  ├─ styles/
 │  ├─ i18n.ts
@@ -83,6 +91,7 @@ Local development runs at:
 
 - `npm run dev`: runs Vite locally
 - `npm run typecheck`: checks all application TypeScript without emitting files
+- `npm run docs:ai`: regenerates `public/ai/index.html` from `public/llms.txt`
 - `npm run build`: checks types, then creates a production build
 - `npm run preview`: serves the built app locally
 - `npm run lint`: runs ESLint
@@ -364,7 +373,9 @@ workspace. Grouping, rotation, fills, and connected diagram editing are outside 
 After one online visit, the board opens and every tool works without a connection. This
 includes the lazily loaded text, table and board-file editors. A build step
 (`build/offline-plugin.js`) emits `/sw.js` from `src/offline/service-worker.js` and precaches
-every built file plus the app icons. Boards and media were already stored locally.
+every built file plus the app icons. Boards and media were already stored locally. The pages
+written for chatbots (`/ai/`, `/lesson-format/`) are not precached; `/llms.txt` is, so **Import
+lesson…** can copy it offline.
 
 - Updates are silent: a new deploy installs in the background and is used on the next launch
   or reload. The page is never reloaded mid-lesson. The previous version's cache is kept, so an
@@ -435,11 +446,44 @@ seven buttons; navigation remains separate and visible.
   positions. Hosted videos remain provider links; no remote media is downloaded.
 - **Import boards…** adds independent copies with new IDs, retaining the originals. Duplicate names
   receive numbered suffixes. After importing, the exported active board opens.
+- **Import lesson…** turns a lesson written by a chatbot into a new board. See
+  [AI Lessons](#ai-lessons).
 - **Save PNG** exports the current board as an image named after the board. Editable exports keep
   objects and history; PNGs are flattened images.
 - **Save PDF** exports every page of the board, in order, as one PDF named after the board. Each PDF
   page is the page's whole drawing, like Save PNG, at twice the resolution for print, and prints
   at the size it is drawn (96 board units per inch).
+
+## AI Lessons
+
+Teachers can prepare a lesson with the chatbot they already use (ChatGPT, Claude, Gemini,
+Copilot…) and import it. The chatbot runs on the teacher's own account, so Zoni pays nothing
+for AI, and the app sends nothing anywhere: it only reads the text the teacher pastes.
+
+1. The teacher asks their chatbot: *"Read https://board.zoni.edu/ai and create a lesson about
+   fractions for 4th grade."* (For a chatbot that cannot open links, **Copy instructions** in
+   the import panel copies the full instructions to paste instead.)
+2. The chatbot replies with the lesson in the `zoni-lesson` JSON format.
+3. **Boards → Import lesson…**: paste the answer (or **Choose file…**) and **Import**. A new
+   board opens, one board page per lesson page, saved as a template unless **Save as
+   template** is cleared, so each class gets a fresh copy.
+
+- **Format:** content only (pages of text, lists, tables, shapes, number lines, axes and
+  writing spaces); the app decides every position and size, wrapping text to a 960-unit column
+  in the board's fonts and preset colors (the variants for the theme it is imported in).
+  Parsing (`src/lesson/lesson-format.ts`) tolerates code fences and text around the JSON,
+  ignores unknown fields and skips unknown blocks; layout is in `src/lesson/lesson-layout.ts`.
+  Every object then passes the same checks as any stored board.
+- **Problems** are listed in the panel with the JSON path of each field, and **Copy problems**
+  copies them in English, ready to paste back to the chatbot.
+- **Published instructions:** `public/llms.txt` is the single source. `public/ai/index.html`
+  is generated from it (`npm run docs:ai`), and `public/lesson-format/v1.json` is the JSON
+  Schema. Unit tests fail if the page, the schema's limits or the examples drift from what
+  the parser accepts.
+- Lessons written by AI can contain mistakes: teachers should review them before class.
+- **Sample lessons** in `samples/lessons/` (ESL A1/A2/B1, maths, science, and one in
+  Spanish) can be imported with **Choose file…** to try the feature; a unit test keeps them
+  valid. They are not published with the app.
 
 ## Pages
 

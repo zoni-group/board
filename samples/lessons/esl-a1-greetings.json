@@ -1,0 +1,83 @@
+{
+  "format": "zoni-lesson",
+  "version": 1,
+  "title": "ESL A1: Greetings and introductions",
+  "pages": [
+    {
+      "title": "Hello!",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Today we learn to say hello and introduce ourselves.",
+          "size": "large"
+        },
+        {
+          "type": "shapes",
+          "items": [
+            {
+              "shape": "speechBubble",
+              "label": "Hi! I'm Ana.",
+              "color": "blue",
+              "fill": "light",
+              "size": "large"
+            },
+            {
+              "shape": "speechBubble",
+              "label": "Nice to meet you!",
+              "color": "green",
+              "fill": "light",
+              "size": "large"
+            }
+          ]
+        },
+        {
+          "type": "table",
+          "rows": [
+            ["Formal", "Informal"],
+            ["Good morning.", "Hi!"],
+            ["How do you do?", "How are you?"],
+            ["It's a pleasure to meet you.", "Nice to meet you."],
+            ["Goodbye.", "See you later!"]
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Introduce yourself",
+      "blocks": [
+        {
+          "type": "bullets",
+          "numbered": true,
+          "items": [
+            "My name is ...",
+            "I'm from ...",
+            "I live in ...",
+            "I'm a student / I work as a ...",
+            "I like ..."
+          ]
+        },
+        {
+          "type": "text",
+          "text": "Ask a partner: What's your name? Where are you from?",
+          "color": "blue",
+          "bold": true
+        }
+      ]
+    },
+    {
+      "title": "Practice",
+      "blocks": [
+        {
+          "type": "table",
+          "rows": [
+            ["Question", "My partner's answer"],
+            ["What's your name?", ""],
+            ["Where are you from?", ""],
+            ["What do you like?", ""]
+          ]
+        },
+        { "type": "space", "label": "Write three sentences about yourself.", "lines": 4 }
+      ]
+    }
+  ]
+}

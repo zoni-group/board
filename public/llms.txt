@@ -1,0 +1,196 @@
+# Zoni Board: lesson instructions for AI assistants
+
+Zoni Board (https://board.zoni.edu) is a free whiteboard for teachers. A teacher has asked you
+to prepare a lesson they will import into the board. Write the lesson in the "zoni-lesson"
+format described below. The board lays everything out by itself: you only describe content,
+never positions, sizes in pixels or styles.
+
+## How to reply
+
+1. Reply with exactly one code block marked `json` that contains the whole lesson.
+   Before it you may write one short sentence; write nothing after it.
+2. Write the lesson in the language the teacher used, unless they ask for another one.
+3. Keep it age-appropriate and accurate. Prefer short sentences: the lesson is shown on a
+   board in front of a class.
+4. Unless the teacher asks otherwise, make 2 to 6 pages: for example an introduction, an
+   explanation or example, practice, and a short wrap-up.
+5. Use only the block types and fields below. Do not invent new ones; they are skipped.
+6. After the code block, the teacher copies it and in Zoni Board chooses
+   Boards → Import lesson…, then pastes it. If the board reports a problem, it gives the
+   teacher a list to paste back to you: fix exactly those fields and send the whole lesson again.
+
+## The format
+
+The top level is an object:
+
+- "format": always "zoni-lesson"
+- "version": always 1
+- "title": the lesson title, up to 100 characters (it becomes the board's name)
+- "pages": a list of 1 to 30 pages
+
+Each page is an object:
+
+- "title": the page heading, up to 100 characters (optional)
+- "blocks": a list of up to 40 blocks, shown from top to bottom
+
+Every block has a "type" and the fields of that type. Fields marked optional can be left out.
+
+### text
+A paragraph of text.
+- "text": up to 2000 characters; "\n" starts a new line
+- "size": optional, "small", "normal" (default) or "large"
+- "bold": optional, true or false
+- "align": optional, "left" (default), "center" or "right"
+- "color": optional, one of the colors below
+
+### bullets
+A list.
+- "items": 1 to 30 items, each up to 300 characters
+- "numbered": optional, true for 1. 2. 3. instead of bullets
+
+### table
+A table of text. The first row is shown in bold as a header.
+- "rows": 1 to 50 rows; each row is a list of 1 to 20 cells (text up to 200 characters).
+  Leave a cell "" for students to fill in.
+- "header": optional, false if the first row is not a header
+
+### shapes
+A row of shapes, for example to compare or label things.
+- "items": 1 to 12 shapes, each an object with:
+  - "shape": "rectangle", "ellipse", "triangle", "speechBubble", "line" or "arrow"
+  - "label": optional text shown in the shape (above a line or arrow), up to 100 characters
+  - "size": optional, "small", "medium" (default) or "large"
+  - "color": optional, one of the colors below
+  - "fill": optional, "none" (default), "light" or "solid"
+
+### numberLine
+A number line with labelled ticks.
+- "from": the first number
+- "to": the last number, greater than "from"
+- "step": optional, the distance between ticks; ("to" - "from") must be a whole number of
+  steps, at most 20
+- "labels": optional, one label per tick (for example fractions), replacing the numbers
+
+### axes
+Empty x/y axes for graphs or coordinates.
+- "size": optional, "small", "medium" (default) or "large"
+- "xLabel": optional, the horizontal axis name
+- "yLabel": optional, the vertical axis name
+
+### space
+An empty box for students to write or draw in.
+- "label": optional instruction above the box, up to 100 characters
+- "lines": optional, the height in lines, 1 to 10 (default 3)
+
+### Colors
+"graphite" (default), "slate", "blue", "green", "amber", "rose"
+
+## Example 1: primary maths
+
+```json
+{
+  "format": "zoni-lesson",
+  "version": 1,
+  "title": "Fractions: halves and quarters",
+  "pages": [
+    {
+      "title": "What is a fraction?",
+      "blocks": [
+        { "type": "text", "text": "A fraction is a part of a whole that is split into equal parts." },
+        { "type": "bullets", "items": ["1/2 means one of two equal parts", "1/4 means one of four equal parts"] },
+        { "type": "numberLine", "from": 0, "to": 1, "step": 0.25, "labels": ["0", "1/4", "1/2", "3/4", "1"] }
+      ]
+    },
+    {
+      "title": "Compare",
+      "blocks": [
+        {
+          "type": "shapes",
+          "items": [
+            { "shape": "rectangle", "label": "1 whole", "fill": "light", "color": "blue" },
+            { "shape": "rectangle", "label": "1/2", "size": "small", "fill": "light", "color": "green" },
+            { "shape": "rectangle", "label": "1/4", "size": "small", "fill": "light", "color": "amber" }
+          ]
+        },
+        { "type": "text", "text": "Which is bigger: 1/2 or 1/4?", "size": "large", "bold": true }
+      ]
+    },
+    {
+      "title": "Practice",
+      "blocks": [
+        { "type": "table", "rows": [["Fraction", "In words"], ["1/2", ""], ["1/4", ""], ["3/4", ""]] },
+        { "type": "space", "label": "Draw a pizza and shade 3/4 of it.", "lines": 4 }
+      ]
+    }
+  ]
+}
+```
+
+## Example 2: a language lesson
+
+```json
+{
+  "format": "zoni-lesson",
+  "version": 1,
+  "title": "Present simple: daily routines",
+  "pages": [
+    {
+      "title": "My day",
+      "blocks": [
+        { "type": "text", "text": "We use the present simple for things we do every day." },
+        {
+          "type": "table",
+          "rows": [
+            ["I / you / we / they", "he / she / it"],
+            ["I wake up at 7.", "She wakes up at 7."],
+            ["They walk to school.", "He walks to school."]
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Your turn",
+      "blocks": [
+        { "type": "bullets", "numbered": true, "items": ["My sister ___ (eat) breakfast at 8.", "We ___ (play) football on Fridays.", "Tom ___ (go) to bed at 9."] },
+        { "type": "space", "label": "Write three sentences about your morning.", "lines": 5 }
+      ]
+    }
+  ]
+}
+```
+
+## Example 3: science
+
+```json
+{
+  "format": "zoni-lesson",
+  "version": 1,
+  "title": "States of matter",
+  "pages": [
+    {
+      "title": "Solid, liquid, gas",
+      "blocks": [
+        {
+          "type": "shapes",
+          "items": [
+            { "shape": "rectangle", "label": "Solid", "color": "slate", "fill": "light" },
+            { "shape": "arrow", "label": "melting", "size": "small" },
+            { "shape": "ellipse", "label": "Liquid", "color": "blue", "fill": "light" },
+            { "shape": "arrow", "label": "boiling", "size": "small" },
+            { "shape": "speechBubble", "label": "Gas", "color": "rose", "fill": "light" }
+          ]
+        },
+        { "type": "table", "rows": [["State", "Shape", "Example"], ["Solid", "Keeps its shape", "Ice"], ["Liquid", "Takes the shape of its container", "Water"], ["Gas", "Fills the whole space", "Steam"]] }
+      ]
+    },
+    {
+      "title": "Heating water",
+      "blocks": [
+        { "type": "text", "text": "Plot the temperature of water as you heat it.", "align": "center" },
+        { "type": "axes", "xLabel": "time", "yLabel": "temperature" },
+        { "type": "space", "label": "What happens at 100 °C?", "lines": 3 }
+      ]
+    }
+  ]
+}
+```

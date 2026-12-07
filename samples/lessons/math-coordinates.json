@@ -1,0 +1,47 @@
+{
+  "format": "zoni-lesson",
+  "version": 1,
+  "title": "Maths: Points on a coordinate plane",
+  "pages": [
+    {
+      "title": "The coordinate plane",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "A point is written as (x, y): first go across, then go up or down."
+        },
+        { "type": "axes", "size": "large", "xLabel": "x", "yLabel": "y" }
+      ]
+    },
+    {
+      "title": "Positive and negative numbers",
+      "blocks": [
+        { "type": "numberLine", "from": -5, "to": 5 },
+        {
+          "type": "bullets",
+          "items": [
+            "Right of 0 is positive: x > 0",
+            "Left of 0 is negative: x < 0",
+            "Up is positive y, down is negative y"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Plot these points",
+      "blocks": [
+        {
+          "type": "table",
+          "rows": [
+            ["Point", "x", "y", "Quadrant"],
+            ["A", "2", "3", ""],
+            ["B", "-4", "1", ""],
+            ["C", "-2", "-3", ""],
+            ["D", "5", "-2", ""]
+          ]
+        },
+        { "type": "axes", "size": "medium", "xLabel": "x", "yLabel": "y" }
+      ]
+    }
+  ]
+}

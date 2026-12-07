@@ -1,0 +1,89 @@
+{
+  "format": "zoni-lesson",
+  "version": 1,
+  "title": "ESL A2: At the airport",
+  "pages": [
+    {
+      "title": "Vocabulary",
+      "blocks": [
+        {
+          "type": "table",
+          "rows": [
+            ["Word", "Meaning"],
+            ["boarding pass", "the ticket you show to get on the plane"],
+            ["gate", "the door where you get on the plane"],
+            ["check in", "give your bags and get your boarding pass"],
+            ["carry-on bag", "a small bag you take on the plane"],
+            ["delayed", "later than planned"]
+          ]
+        }
+      ]
+    },
+    {
+      "title": "At the check-in desk",
+      "blocks": [
+        {
+          "type": "shapes",
+          "items": [
+            {
+              "shape": "speechBubble",
+              "label": "Can I see your passport, please?",
+              "color": "blue",
+              "fill": "light",
+              "size": "large"
+            },
+            {
+              "shape": "speechBubble",
+              "label": "Here you are.",
+              "color": "green",
+              "fill": "light",
+              "size": "large"
+            }
+          ]
+        },
+        {
+          "type": "shapes",
+          "items": [
+            {
+              "shape": "speechBubble",
+              "label": "Window or aisle seat?",
+              "color": "blue",
+              "fill": "light",
+              "size": "large"
+            },
+            {
+              "shape": "speechBubble",
+              "label": "Window, please.",
+              "color": "green",
+              "fill": "light",
+              "size": "large"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "text": "Practise the dialogue with a partner. Then change roles.",
+          "bold": true
+        }
+      ]
+    },
+    {
+      "title": "Your turn",
+      "blocks": [
+        {
+          "type": "bullets",
+          "items": [
+            "Where is gate 12?",
+            "Is the flight to Chicago on time?",
+            "How many bags can I check in?"
+          ]
+        },
+        {
+          "type": "space",
+          "label": "Write a short dialogue at the gate. Use three new words.",
+          "lines": 5
+        }
+      ]
+    }
+  ]
+}

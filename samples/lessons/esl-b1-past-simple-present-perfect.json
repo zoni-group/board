@@ -1,0 +1,78 @@
+{
+  "format": "zoni-lesson",
+  "version": 1,
+  "title": "ESL B1: Past simple or present perfect?",
+  "pages": [
+    {
+      "title": "Two tenses, two ideas",
+      "blocks": [
+        {
+          "type": "table",
+          "rows": [
+            ["Past simple", "Present perfect"],
+            ["A finished time in the past", "Life experience, or a time that is not finished"],
+            ["I visited Paris in 2019.", "I have visited Paris twice."],
+            ["She lost her keys yesterday.", "She has lost her keys. (She can't find them now.)"],
+            ["yesterday, last week, in 2019, ago", "ever, never, already, yet, just, since, for"]
+          ]
+        }
+      ]
+    },
+    {
+      "title": "On a timeline",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Past simple: one point in the past. Present perfect: from the past up to now."
+        },
+        {
+          "type": "numberLine",
+          "from": 0,
+          "to": 4,
+          "labels": ["2022", "2023", "2024", "2025", "now"]
+        },
+        {
+          "type": "shapes",
+          "items": [
+            {
+              "shape": "rectangle",
+              "label": "I moved here in 2023.",
+              "color": "amber",
+              "fill": "light",
+              "size": "large"
+            },
+            { "shape": "arrow", "label": "since 2023", "size": "small" },
+            {
+              "shape": "rectangle",
+              "label": "I have lived here for two years.",
+              "color": "green",
+              "fill": "light",
+              "size": "large"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Choose the right form",
+      "blocks": [
+        {
+          "type": "bullets",
+          "numbered": true,
+          "items": [
+            "I ___ (see) that film last night.",
+            "___ you ever ___ (try) sushi?",
+            "We ___ (live) in Miami since 2020.",
+            "He ___ (finish) his homework an hour ago.",
+            "They ___ (not arrive) yet."
+          ]
+        },
+        {
+          "type": "space",
+          "label": "Write two sentences about your life: one past simple, one present perfect.",
+          "lines": 3
+        }
+      ]
+    }
+  ]
+}

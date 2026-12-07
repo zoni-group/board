@@ -1,7 +1,8 @@
-import { t } from '../i18n.ts';
+import { t, translate } from '../i18n.ts';
 import { IconRename, IconTemplate, IconTrash } from '../icons.ts';
 import type { BoardBackground } from './background.ts';
 import { renderSettings } from './settings-panel.ts';
+import { isDarkTheme } from './theme.ts';
 import type { ThemeChoice } from './theme.ts';
 import { constrainPopup, panelArea } from './screen-layout.ts';
 import {
@@ -9,6 +10,7 @@ import {
   createBoard,
   deleteBoard,
   getBoardLibrary,
+  importBoardRecords,
   listBoards,
   loadBoardDrawing,
   renameBoard,
@@ -71,6 +73,19 @@ export function createBoardMenu(options: Options) {
     working = false,
     controller: AbortController | null = null;
   let filesModule: Promise<typeof import('./board-files.ts')> | undefined;
+  let lessonModule:
+    | Promise<
+        [typeof import('../lesson/lesson-format.ts'), typeof import('../lesson/lesson-layout.ts')]
+      >
+    | undefined;
+  const lessons = () =>
+    (lessonModule ??= Promise.all([
+      import('../lesson/lesson-format.ts'),
+      import('../lesson/lesson-layout.ts'),
+    ]).catch((error) => {
+      lessonModule = undefined;
+      throw error;
+    }));
   const files = () =>
     (filesModule ??= import('./board-files.ts').catch((error) => {
       filesModule = undefined;
@@ -183,6 +198,7 @@ export function createBoardMenu(options: Options) {
         'pdfLocked',
         'pdfTooLarge',
         'assetStorageFailed',
+        'invalidLesson',
       ].includes(code)
         ? code
         : 'boardOperationFailed'
@@ -460,6 +476,140 @@ export function createBoardMenu(options: Options) {
     position();
     settings.focus();
   }
+  /** Copies text, briefly confirming on the button that did it. */
+  async function copyText(button: HTMLButtonElement, text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      const label = button.textContent;
+      button.textContent = t('copied');
+      window.setTimeout(() => {
+        if (button.isConnected) button.textContent = label;
+      }, 1500);
+    } catch {
+      options.status(t('boardOperationFailed'));
+    }
+  }
+  /**
+   * Import lesson…: the teacher pastes a lesson a chatbot wrote (or picks its file). Problems
+   * are listed in the panel, with a copy in English to paste back to the chatbot.
+   */
+  function showLessonImport() {
+    if (working) return;
+    const { body, actions } = createPanel('importLessonTitle');
+    panel!.classList.add('lesson-import-panel');
+    const help = document.createElement('p');
+    help.dataset.i18n = 'importLessonHelp';
+    help.textContent = t('importLessonHelp');
+    const copyRow = document.createElement('div');
+    copyRow.className = 'lesson-import-row';
+    const copyPrompt = control('copyPrompt', () => void copyText(copyPrompt, t('lessonPrompt')));
+    const copyInstructions = control('copyInstructions', () => {
+      void fetch('/llms.txt')
+        .then((response) => {
+          if (!response.ok) throw new Error(String(response.status));
+          return response.text();
+        })
+        .then((text) => copyText(copyInstructions, text))
+        .catch(() => options.status(t('boardOperationFailed')));
+    });
+    copyRow.append(copyPrompt, copyInstructions);
+    const field = document.createElement('textarea');
+    field.className = 'lesson-import-text';
+    field.rows = 10;
+    field.spellcheck = false;
+    field.dataset.i18nAria = 'lessonText';
+    field.setAttribute('aria-label', t('lessonText'));
+    field.dataset.i18nPlaceholder = 'pasteLessonHere';
+    field.placeholder = t('pasteLessonHere');
+    const fileRow = document.createElement('div');
+    fileRow.className = 'lesson-import-row';
+    const fileInput = document.createElement('input');
+    fileInput.type = 'file';
+    fileInput.accept = '.json,.txt,application/json,text/plain';
+    fileInput.hidden = true;
+    const choose = control('chooseFile', () => fileInput.click());
+    fileInput.addEventListener('change', () => {
+      const file = fileInput.files?.[0];
+      fileInput.value = '';
+      if (file)
+        void file.text().then((text) => {
+          field.value = text;
+          field.focus({ preventScroll: true });
+        });
+    });
+    const templateLabel = document.createElement('label');
+    templateLabel.className = 'lesson-import-check';
+    const template = document.createElement('input');
+    template.type = 'checkbox';
+    template.checked = true;
+    const templateText = document.createElement('span');
+    templateText.dataset.i18n = 'saveAsTemplate';
+    templateText.textContent = t('saveAsTemplate');
+    templateLabel.append(template, templateText);
+    fileRow.append(choose, fileInput, templateLabel);
+    const problems = document.createElement('div');
+    problems.className = 'lesson-import-problems';
+    problems.setAttribute('role', 'alert');
+    problems.hidden = true;
+    body.append(help, copyRow, field, fileRow, problems);
+
+    function showProblems(issues: { key: string; params: Record<string, string | number> }[]) {
+      const intro = document.createElement('p');
+      intro.dataset.i18n = 'lessonProblems';
+      intro.textContent = t('lessonProblems');
+      const list = document.createElement('ul');
+      for (const issue of issues) {
+        const item = document.createElement('li');
+        item.textContent = t(issue.key, issue.params);
+        list.append(item);
+      }
+      // The chatbot reads English best; the paths name the JSON fields to fix.
+      const request = [
+        translate('en', 'lessonFixRequest'),
+        ...issues.map((issue) => `- ${translate('en', issue.key, issue.params)}`),
+      ].join('\n');
+      const copy = control('copyProblems', () => void copyText(copy, request));
+      problems.replaceChildren(intro, list, copy);
+      problems.hidden = false;
+      position();
+    }
+    const submit = control('importText', () => {
+      let issues: { key: string; params: Record<string, string | number> }[] | null = null;
+      void run(async () => {
+        const [{ parseLesson }, { buildLessonBoard }] = await lessons();
+        const result = parseLesson(field.value);
+        if (!result.ok) {
+          issues = result.issues;
+          return;
+        }
+        if (!(await options.prepare(true))) return;
+        const measure = document.createElement('canvas').getContext('2d');
+        if (!measure) throw new Error('invalidLesson');
+        const board = buildLessonBoard(measure, result.lesson, {
+          fallbackName: t('boardDefaultName'),
+          template: template.checked,
+          dark: isDarkTheme(),
+        });
+        const active = await importBoardRecords([board], [], board.id);
+        dismissPanel();
+        await options.activate(active);
+        labels();
+        const skipped = result.warnings.length;
+        options.status(
+          [
+            t('lessonImported', { name: active.name }),
+            ...(skipped ? [t('lessonPartsSkipped', { count: skipped })] : []),
+          ].join(' · ')
+        );
+      }).then(() => {
+        if (issues && problems.isConnected) showProblems(issues);
+      });
+    });
+    submit.className = 'primary';
+    actions.append(submit);
+    position();
+    field.focus({ preventScroll: true });
+  }
   function transferPanel(key: string): Transfer {
     const { body, actions } = createPanel(key);
     controller = new AbortController();
@@ -583,6 +733,9 @@ export function createBoardMenu(options: Options) {
       root
         ?.querySelectorAll<HTMLElement>('[data-i18n-title]')
         .forEach((element) => (element.title = t(element.dataset.i18nTitle!)));
+      root
+        ?.querySelectorAll<HTMLTextAreaElement>('[data-i18n-placeholder]')
+        .forEach((element) => (element.placeholder = t(element.dataset.i18nPlaceholder!)));
     }
     position();
   }
@@ -617,6 +770,10 @@ export function createBoardMenu(options: Options) {
     closeMenu();
     showSettings();
   });
+  menu.querySelector('#importLesson')?.addEventListener('click', () => {
+    closeMenu();
+    showLessonImport();
+  });
   menu.querySelector('#importBoards')?.addEventListener('click', () => {
     closeMenu();
     input.click();
@@ -648,7 +805,9 @@ export function createBoardMenu(options: Options) {
   /** Tab stays inside the open panel or menu. */
   function trapFocus(event: KeyboardEvent, root: HTMLElement) {
     const items = [
-      ...root.querySelectorAll<HTMLElement>('button, input, [tabindex]:not([tabindex="-1"])'),
+      ...root.querySelectorAll<HTMLElement>(
+        'button, input, textarea, [tabindex]:not([tabindex="-1"])'
+      ),
     ].filter((item) => !(item as HTMLButtonElement).disabled && item.offsetParent !== null);
     if (!items.length) return;
     const first = items[0],
