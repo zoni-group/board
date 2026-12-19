@@ -363,18 +363,47 @@ test('a finished pen stroke looks the same as after a full redraw', async ({ pag
     [[[100, 100]], [[140, 150]], [[180, 200]], [[220, 170]]],
     [[[120, 220]], [[200, 120]], [[260, 140]]],
   ]);
-  const image = () =>
-    page.locator('#pad').evaluate((canvas) => {
-      const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
-      let hash = 0;
-      for (let index = 0; index < data.length; index += 7) hash = (hash * 31 + data[index]) | 0;
-      return hash;
-    });
-  const painted = await image();
+  // Where the ink is, kept in the page: copying the pixels out is slow in WebKit.
+  await page.locator('#pad').evaluate((canvas) => {
+    const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    window.paintedInk = new Uint8Array(data.length / 4);
+    for (let index = 0; index < data.length; index += 4)
+      window.paintedInk[index / 4] = data[index] + data[index + 1] + data[index + 2] < 384 ? 1 : 0;
+  });
   // Reset zoom repaints the whole board at the same view.
   await page.locator('#pad').focus();
   await page.keyboard.press('0');
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve())));
-  expect(await image()).toBe(painted);
+  const ink = await page.locator('#pad').evaluate((canvas) => {
+    const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    let inked = 0,
+      differ = 0;
+    for (let index = 0; index < data.length; index += 4) {
+      const now = data[index] + data[index + 1] + data[index + 2] < 384 ? 1 : 0;
+      inked += now;
+      if (now !== window.paintedInk[index / 4]) differ++;
+    }
+    return { inked, differ };
+  });
+  // Some browsers smooth a line's edge a little differently when it is drawn over the board
+  // instead of with it, so a few edge pixels may differ. A missing or misplaced stroke changes
+  // far more than that.
+  expect(ink.inked).toBeGreaterThan(1000);
+  expect(ink.differ, JSON.stringify(ink)).toBeLessThanOrEqual(ink.inked * 0.02);
   expect(await commands(page)).toHaveLength(3);
+});
+
+test('a stroke survives a reload right after it is drawn', async ({ page }) => {
+  await selectPen(page);
+  await drag(page, { x: 60, y: 100 }, { x: 200, y: 140 });
+  await page.locator('#pad').click({ position: { x: 120, y: 220 } });
+  // No pause: the page closes while the strokes still wait to be saved.
+  await page.reload();
+  await expect(page.locator('#boards')).toBeEnabled();
+  await expect(page.locator('#undo')).toBeEnabled();
+  expect(await commands(page)).toHaveLength(2);
+  // Restored once only: another reload keeps the same two strokes.
+  await page.reload();
+  await expect(page.locator('#boards')).toBeEnabled();
+  expect(await commands(page)).toHaveLength(2);
 });

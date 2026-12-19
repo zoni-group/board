@@ -56,6 +56,7 @@ import {
   drawStrokeSegment,
 } from './scene-renderer.ts';
 import type { ScenePaintOptions } from './scene-renderer.ts';
+import { forgetUnsavedStrokes, keepUnsavedStrokes, takeUnsavedStrokes } from './unsaved-strokes.ts';
 import type { BoardScene } from './scene-renderer.ts';
 import { canReorder, reorderCommands, stackBounds, stampZ } from './stacking.ts';
 import type { OrderAction } from './stacking.ts';
@@ -438,6 +439,10 @@ for (const [id, icon] of [
   let strokeSaveTimer = 0;
   let strokeSaveHeld = false;
   let savesRunning = 0;
+  // How many commands the open page had at the last save; strokes after that wait for a pause.
+  let persistedLength = 0;
+  // The history length up to which waiting strokes were kept in localStorage, if they were.
+  let keptLength: number | null = null;
   let scene: BoardScene | null = null;
   let sceneLength = -1;
   let sceneLast: BoardCommand | undefined;
@@ -844,13 +849,26 @@ for (const [id, icon] of [
       syncSaving();
       return Promise.resolve(false);
     }
-    boardSession.update({ ...drawingState(), viewport, ...pagesState() });
+    const session = boardSession,
+      length = commandHistory.length;
+    persistedLength = length;
+    session.update({ ...drawingState(), viewport, ...pagesState() });
     savesRunning++;
     syncSaving();
-    return boardSession.save().finally(() => {
-      savesRunning--;
-      syncSaving();
-    });
+    return session
+      .save()
+      .then((ok) => {
+        // Strokes kept for a page that closed are now stored, so they must not come back.
+        if (ok && keptLength !== null && length >= keptLength && session === boardSession) {
+          forgetUnsavedStrokes(session.record.id);
+          keptLength = null;
+        }
+        return ok;
+      })
+      .finally(() => {
+        savesRunning--;
+        syncSaving();
+      });
   }
   /** Saves pen and eraser strokes once the writer pauses. */
   function queueStrokePersistence() {
@@ -872,6 +890,22 @@ for (const [id, icon] of [
   function flushStrokeSave() {
     if (strokeSaveTimer || strokeSaveHeld) void queueBoardPersistence();
   }
+  /**
+   * The page is hidden or closing: a save started now may never finish, so the waiting strokes
+   * are also kept in localStorage, which is written at once. The next open adds them back.
+   */
+  function keepWaitingStrokes() {
+    if (!(strokeSaveTimer || strokeSaveHeld) || !boardSession) return;
+    if (
+      keepUnsavedStrokes(
+        boardSession.record.id,
+        pages[pageIndex].id,
+        commandHistory,
+        persistedLength
+      )
+    )
+      keptLength = commandHistory.length;
+  }
   function resetScene() {
     scene = null;
     sceneLength = -1;
@@ -881,6 +915,7 @@ for (const [id, icon] of [
     commandHistory.splice(0, commandHistory.length, ...page.commands.map(cloneCommand));
     redoHistory.splice(0, redoHistory.length, ...page.redoCommands.map(cloneCommand));
     viewport = page.viewport ? structuredClone(page.viewport) : initialViewport(boardSize());
+    persistedLength = commandHistory.length;
     resetScene();
   }
   /** Leaves the open page: finishes the active tool and keeps its drawing, history and view. */
@@ -1266,13 +1301,22 @@ for (const [id, icon] of [
     pages = structuredClone(board.pages);
     pageIndex = board.pageIndex;
     loadPage(board);
+    keptLength = null;
+    // Strokes drawn just before the page last closed, if their save didn't finish.
+    const unsaved = takeUnsavedStrokes(board.id, pages[pageIndex].id, commandHistory);
+    if (unsaved.length) {
+      commandHistory.push(...unsaved);
+      // Drawing them dropped the redo history, as it does for any new stroke.
+      redoHistory.length = 0;
+      resetScene();
+    }
     boardBackground = { ...board.background };
     canvasFrame?.style.setProperty('--board-canvas-bg', currentCanvasBg());
     renderSwatches();
     applyInk();
     assets.clear();
     tool = editable() ? 'pen' : 'hand';
-    if (!board.viewport) await queueBoardPersistence();
+    if (!board.viewport || unsaved.length) await queueBoardPersistence();
     boardReady = true;
     textBtn.disabled = shapesBtn.disabled = selectBtn.disabled = boardsBtn.disabled = false;
     syncHistoryButtons();
@@ -2332,11 +2376,13 @@ for (const [id, icon] of [
 
   const screenLayout = observeScreenLayout(app, resize);
   window.addEventListener('pagehide', () => {
+    keepWaitingStrokes();
     flushStrokeSave();
     persistViewport();
   });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) return;
+    keepWaitingStrokes();
     flushStrokeSave();
     persistViewport();
   });
