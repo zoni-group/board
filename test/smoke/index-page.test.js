@@ -36,7 +36,21 @@ function dispatchBoardStroke(canvas, pointerId, clientX, clientY) {
   canvas.dispatchEvent(pointerUp);
 }
 
+/**
+ * The stored board, once pen strokes waiting for a pause (`#boards[data-saving]`) are saved.
+ * This environment stubs `setTimeout`, so the pause never ends by itself: hiding the page saves
+ * the waiting strokes at once, as it does when a tab closes.
+ */
 async function readCurrentBoard() {
+  if (document.getElementById('boards')?.hasAttribute('data-saving'))
+    window.dispatchEvent(new Event('pagehide'));
+  for (
+    let waited = 0;
+    document.getElementById('boards')?.hasAttribute('data-saving') && waited < 5000;
+    waited += 10
+  )
+    await delay(10);
+  expect(document.getElementById('boards')?.hasAttribute('data-saving')).toBe(false);
   const storage = await import('../../src/board/storage.ts');
   return storage.loadBoardDrawing((await storage.getBoardLibrary()).activeBoardId);
 }
