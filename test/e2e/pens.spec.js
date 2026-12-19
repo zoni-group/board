@@ -241,3 +241,140 @@ test('a stylus draws thicker lines the harder it presses', async ({ page }) => {
   expect((await commands(page))[1].pressure).toEqual(firm.pressure);
   await expect.poll(() => thickness(page, 200, 220)).toBe(firmWidth);
 });
+
+/**
+ * Sends a pen stroke from inside the page, so moves can carry coalesced samples and several
+ * strokes can follow each other without a pause. Each stroke is a list of moves; each move is a
+ * list of [x, y] samples, the last being the event's own position.
+ */
+async function penStrokes(page, strokes, end = 'pointerup') {
+  await page.locator('#pad').evaluate(
+    (canvas, { strokes, end }) => {
+      const rect = canvas.getBoundingClientRect();
+      const event = (type, [x, y], extra = {}) =>
+        new PointerEvent(type, {
+          pointerId: 7,
+          pointerType: 'pen',
+          isPrimary: true,
+          pressure: type === 'pointerup' ? 0 : 0.5,
+          clientX: rect.x + x,
+          clientY: rect.y + y,
+          button: 0,
+          buttons: type === 'pointerup' ? 0 : 1,
+          bubbles: true,
+          cancelable: true,
+          ...extra,
+        });
+      for (const [first, ...moves] of strokes) {
+        canvas.dispatchEvent(event('pointerdown', first[0]));
+        for (const samples of moves)
+          canvas.dispatchEvent(
+            event('pointermove', samples.at(-1), {
+              coalescedEvents: samples.map((sample) => event('pointermove', sample)),
+            })
+          );
+        canvas.dispatchEvent(event(end, moves.at(-1)?.at(-1) ?? first[0]));
+      }
+    },
+    { strokes, end }
+  );
+}
+
+test('keeps every pen sample a move carries, not just the last one', async ({ page }) => {
+  await selectPen(page);
+  await penStrokes(page, [
+    [
+      [[60, 100]],
+      [
+        [70, 104],
+        [80, 110],
+        [90, 118],
+      ],
+      [
+        [100, 120],
+        [110, 118],
+      ],
+    ],
+  ]);
+  const [stroke] = await commands(page);
+  expect(stroke.points.map(({ x }) => x - stroke.points[0].x)).toEqual([0, 10, 20, 30, 40, 50]);
+  expect(stroke.pressure).toHaveLength(6);
+});
+
+test('keeps a pen stroke the browser cancels, and drops a cancelled finger stroke', async ({
+  page,
+}) => {
+  await selectPen(page);
+  await penStrokes(page, [[[[60, 100]], [[100, 100]], [[140, 120]]]], 'pointercancel');
+  await expect.poll(async () => (await commands(page)).length).toBe(1);
+  await pointer(page, 'pointerdown', 1, 60, 200);
+  await pointer(page, 'pointermove', 1, 140, 200);
+  await pointer(page, 'pointercancel', 1, 140, 200);
+  expect(await commands(page)).toHaveLength(1);
+});
+
+test('saves fast writing once the pen pauses, and keeps all of it', async ({ page }) => {
+  await selectPen(page);
+  const word = [0, 1, 2, 3].map((index) => [
+    [[60 + index * 40, 100]],
+    [[80 + index * 40, 140]],
+    [[90 + index * 40, 110]],
+  ]);
+  const waiting = await page.locator('#pad').evaluate(async (canvas, word) => {
+    // The strokes, then a read of the stored board, all well inside the pause.
+    const rect = canvas.getBoundingClientRect();
+    const send = (type, [x, y]) =>
+      canvas.dispatchEvent(
+        new PointerEvent(type, {
+          pointerId: 7,
+          pointerType: 'pen',
+          pressure: 0.5,
+          clientX: rect.x + x,
+          clientY: rect.y + y,
+          buttons: 1,
+          bubbles: true,
+          cancelable: true,
+        })
+      );
+    for (const [[down], ...moves] of word) {
+      send('pointerdown', down);
+      for (const [point] of moves) send('pointermove', point);
+      send('pointerup', moves.at(-1)[0]);
+    }
+    const { loadBoardDrawing } = await import('/src/board/storage.ts');
+    const boards = document.querySelector('#boards');
+    return {
+      saving: boards.hasAttribute('data-saving'),
+      stored: (await loadBoardDrawing(boards.dataset.boardId)).commands.length,
+    };
+  }, word);
+  expect(waiting).toEqual({ saving: true, stored: 0 });
+  await expect(page.locator('#boards')).not.toHaveAttribute('data-saving', '');
+  expect(await commands(page)).toHaveLength(4);
+  await page.reload();
+  await expect(page.locator('#boards')).toBeEnabled();
+  expect(await commands(page)).toHaveLength(4);
+});
+
+test('a finished pen stroke looks the same as after a full redraw', async ({ page }) => {
+  await selectPen(page);
+  await drag(page, { x: 60, y: 160 }, { x: 300, y: 160 });
+  await penStrokes(page, [
+    [[[100, 100]], [[140, 150]], [[180, 200]], [[220, 170]]],
+    [[[120, 220]], [[200, 120]], [[260, 140]]],
+  ]);
+  const image = () =>
+    page.locator('#pad').evaluate((canvas) => {
+      const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+      let hash = 0;
+      for (let index = 0; index < data.length; index += 7) hash = (hash * 31 + data[index]) | 0;
+      return hash;
+    });
+  const painted = await image();
+  // Reset zoom repaints the whole board at the same view.
+  await page.locator('#pad').focus();
+  await page.keyboard.press('0');
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve())));
+  expect(await image()).toBe(painted);
+  expect(await commands(page)).toHaveLength(3);
+});

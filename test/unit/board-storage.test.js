@@ -251,6 +251,57 @@ describe('fresh board library', () => {
   });
 });
 
+describe('saving only what changed', () => {
+  const pen = (id) => ({ ...stroke, id });
+  it('skips a save when the lists are new but hold the same commands', async () => {
+    const session = createBoardSession(first, () => {});
+    const a = pen('a'),
+      b = pen('b');
+    session.update(state({ commands: [a, b] }));
+    expect(await session.save()).toBe(true);
+    const revision = session.record.revision;
+    session.update({ commands: [a, b], redoCommands: [] });
+    expect(await session.save()).toBe(true);
+    // Equal commands loaded again as new objects are not a change either.
+    session.update({ commands: structuredClone([a, b]) });
+    expect(await session.save()).toBe(true);
+    expect(session.record.revision).toBe(revision);
+  });
+  it('saves a new command, a moved view, an undo, and a replaced page', async () => {
+    const session = createBoardSession(first, () => {});
+    const a = pen('a'),
+      b = pen('b');
+    const saves = async (change) => {
+      const before = session.record.revision;
+      session.update(change);
+      expect(await session.save()).toBe(true);
+      return session.record.revision > before;
+    };
+    expect(await saves(state({ commands: [a] }))).toBe(true);
+    expect(await saves({ commands: [a, b] })).toBe(true);
+    expect(await saves({ viewport: { zoom: 2, center: { x: 1, y: 2 } } })).toBe(true);
+    expect(await saves({ commands: [a], redoCommands: [b] })).toBe(true);
+    const page = { id: 'page-2', commands: [], redoCommands: [], viewport: null };
+    const open = { id: first.pages[0].id, commands: [], redoCommands: [], viewport: null };
+    expect(await saves({ pages: [open, page], pageIndex: 0 })).toBe(true);
+    expect(await saves({ pages: [open, { ...page, commands: [b] }] })).toBe(true);
+    expect((await loadBoardDrawing(first.id)).pages[1].commands).toEqual([b]);
+    // The open page's stale entry in the page list is not a change.
+    expect(await saves({ pages: [{ ...open, commands: [b] }, session.record.pages[1]] })).toBe(
+      false
+    );
+  });
+  it('saves the state as it was asked for, even if the view object is changed later', async () => {
+    const session = createBoardSession(first, () => {});
+    const viewport = { zoom: 2, center: { x: 1, y: 2 } };
+    session.update(state({ commands: [pen('a')], viewport }));
+    const saving = session.save();
+    viewport.zoom = 3;
+    expect(await saving).toBe(true);
+    expect((await loadBoardDrawing(first.id)).viewport.zoom).toBe(2);
+  });
+});
+
 describe('lesson pages', () => {
   const page = (id, commands = [], viewport = null) => ({
     id,

@@ -85,11 +85,15 @@ export function stackOrder(scene: StackScene): StackObject[] {
 
 /** The position for the next new object: above everything. */
 export function topZ(scene: StackScene): number {
+  // A plain scan: called for every new stroke, so it must not sort the whole stack.
   let top = -Infinity;
-  for (const object of stackOrder(scene)) {
-    const z = zOf(object);
-    if (z !== undefined) top = Math.max(top, z);
-  }
+  const see = (z: number | undefined) => {
+    if (z !== undefined && z > top) top = z;
+  };
+  for (const object of scene.content) see(object.z);
+  for (const object of scene.strokes) see(object.stroke.z);
+  for (const object of scene.shapes) see(object.z);
+  for (const object of scene.text) see(object.z);
   return top === -Infinity ? 0 : Math.floor(top) + 1;
 }
 
@@ -207,6 +211,13 @@ export function reorderCommands(
  * page keeps that object's position when it arrives without one (the text editor rebuilds text).
  */
 export function stampZ(scene: StackScene, command: BoardCommand): BoardCommand {
+  // The common case, a new pen stroke, goes on top without ordering the whole stack.
+  if (
+    command.type === 'stroke' &&
+    command.tool === 'pen' &&
+    !scene.strokes.some((object) => object.id === command.id)
+  )
+    return { ...command, z: topZ(scene) };
   // Keyed like the commands: content-set covers images, videos and tables alike.
   const keyOf = (object: StackObject) =>
     `${object.kind === 'stroke' || object.kind === 'shape' || object.kind === 'text' ? object.kind : 'content'}:${object.value.id}`;

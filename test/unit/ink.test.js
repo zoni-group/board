@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { cloneCommand, normalizeCommand, normalizeCommands } from '../../src/board/model.ts';
 import {
   applyStrokeStyle,
+  drawStrokeSegment,
   HIGHLIGHT_ALPHA,
   inkBounds,
   inkPaintOrder,
@@ -185,5 +186,71 @@ describe('stylus pressure', () => {
     expect(copy.pressure).not.toBe(stroke.pressure);
     expect(strokeBounds(stroke).height).toBeGreaterThan(strokeBounds(pen()).height);
     expect(strokeBounds(pressed([0.1, 0.1])).height).toBeLessThan(strokeBounds(pen()).height);
+  });
+});
+
+describe('drawing a stroke piece by piece', () => {
+  /** Records each stroked piece: its width and where it starts and ends. */
+  function recorder() {
+    const pieces = [];
+    let piece = null;
+    const ctx = {
+      lineWidth: 0,
+      save() {},
+      restore() {},
+      beginPath() {
+        piece = {};
+      },
+      moveTo(x, y) {
+        piece.from = { x, y };
+      },
+      lineTo(x, y) {
+        piece.to = { x, y };
+      },
+      quadraticCurveTo(cx, cy, x, y) {
+        piece.to = { x, y };
+      },
+      stroke() {
+        pieces.push({ ...piece, width: ctx.lineWidth });
+      },
+    };
+    return { ctx, pieces };
+  }
+  const three = {
+    ...pen(),
+    points: [
+      { x: 0, y: 0 },
+      { x: 20, y: 0 },
+      { x: 40, y: 20 },
+    ],
+  };
+  it('draws only the newest piece of a stroke without pressure, at the stroke size', () => {
+    const { ctx, pieces } = recorder();
+    drawStrokeSegment(ctx, three, 2, (ink) => ink);
+    expect(pieces).toEqual([{ from: { x: 10, y: 0 }, to: { x: 30, y: 10 }, width: 6 }]);
+  });
+  it('joins the pieces into the whole stroke, ending at the last point', () => {
+    const { ctx, pieces } = recorder();
+    for (let index = 1; index <= three.points.length; index++)
+      drawStrokeSegment(ctx, three, index, (ink) => ink);
+    expect(pieces.map((piece) => [piece.from, piece.to])).toEqual([
+      [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+      ],
+      [
+        { x: 10, y: 0 },
+        { x: 30, y: 10 },
+      ],
+      [
+        { x: 30, y: 10 },
+        { x: 40, y: 20 },
+      ],
+    ]);
+  });
+  it('uses the pressure for the width when the stroke has it', () => {
+    const { ctx, pieces } = recorder();
+    drawStrokeSegment(ctx, { ...three, pressure: [0.5, 1, 1] }, 1, (ink) => ink);
+    expect(pieces[0].width).toBe(pressureWidth(6, 0.5));
   });
 });

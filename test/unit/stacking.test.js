@@ -104,6 +104,12 @@ describe('stacking order', () => {
       5,
       undefined,
     ]);
+    // A single new pen stroke takes the same place it would get in a batch.
+    expect(stampZ(s, pen('p')).z).toBe(6);
+    expect(stampZ(s, pen('p')).z).toBe(topZ(s));
+    const drawn = scene([pen('p', 9), card('a', 3)]);
+    expect(stampZ(drawn, pen('p', 9))).toEqual(pen('p', 9));
+    expect(stampZ(drawn, pen('q')).z).toBe(10);
     // Erasers and deletes are left alone.
     const eraser = { type: 'stroke', tool: 'eraser', size: 8, inkRaw: '#000000', points: [] };
     expect(stampZ(s, eraser)).toBe(eraser);
