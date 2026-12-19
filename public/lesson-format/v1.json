@@ -9,12 +9,29 @@
     "format": { "const": "zoni-lesson" },
     "version": { "const": 1 },
     "title": { "type": "string", "minLength": 1, "maxLength": 100 },
-    "pages": { "type": "array", "minItems": 1, "maxItems": 30, "items": { "$ref": "#/$defs/page" } }
+    "pages": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 30,
+      "items": { "$ref": "#/$defs/page" }
+    },
+    "paper": { "enum": ["blank", "grid", "lined", "dotted"] },
+    "answersTitle": { "type": "string", "maxLength": 100 }
   },
   "$defs": {
     "color": { "enum": ["graphite", "slate", "blue", "green", "amber", "rose"] },
     "size": { "enum": ["small", "medium", "large"] },
     "label": { "type": "string", "maxLength": 100 },
+    "range": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": { "type": "integer", "minimum": -10, "maximum": 10 }
+    },
+    "mark": {
+      "type": "object",
+      "properties": { "label": { "$ref": "#/$defs/label" }, "color": { "$ref": "#/$defs/color" } }
+    },
     "page": {
       "type": "object",
       "properties": {
@@ -26,7 +43,21 @@
       "type": "object",
       "required": ["type"],
       "properties": {
-        "type": { "enum": ["text", "bullets", "table", "shapes", "numberLine", "axes", "space"] }
+        "type": {
+          "enum": [
+            "text",
+            "bullets",
+            "table",
+            "shapes",
+            "numberLine",
+            "axes",
+            "space",
+            "dialogue",
+            "matching",
+            "order",
+            "parts"
+          ]
+        }
       },
       "oneOf": [
         {
@@ -82,7 +113,9 @@
                 "type": "object",
                 "required": ["shape"],
                 "properties": {
-                  "shape": { "enum": ["rectangle", "ellipse", "triangle", "speechBubble", "line", "arrow"] },
+                  "shape": {
+                    "enum": ["rectangle", "ellipse", "triangle", "speechBubble", "line", "arrow"]
+                  },
                   "label": { "$ref": "#/$defs/label" },
                   "size": { "$ref": "#/$defs/size" },
                   "color": { "$ref": "#/$defs/color" },
@@ -99,13 +132,56 @@
             "from": { "type": "number" },
             "to": { "type": "number" },
             "step": { "type": "number", "exclusiveMinimum": 0 },
-            "labels": { "type": "array", "maxItems": 21, "items": { "$ref": "#/$defs/label" } }
+            "labels": { "type": "array", "maxItems": 21, "items": { "$ref": "#/$defs/label" } },
+            "points": {
+              "type": "array",
+              "maxItems": 12,
+              "items": {
+                "allOf": [{ "$ref": "#/$defs/mark" }],
+                "required": ["at"],
+                "properties": { "at": { "type": "number" } }
+              }
+            },
+            "jumps": {
+              "type": "array",
+              "maxItems": 10,
+              "items": {
+                "type": "object",
+                "required": ["from", "to"],
+                "properties": {
+                  "from": { "type": "number" },
+                  "to": { "type": "number" },
+                  "label": { "$ref": "#/$defs/label" }
+                }
+              }
+            }
           },
           "required": ["type", "from", "to"]
         },
         {
           "properties": {
             "type": { "const": "axes" },
+            "x": { "$ref": "#/$defs/range" },
+            "y": { "$ref": "#/$defs/range" },
+            "points": {
+              "type": "array",
+              "maxItems": 12,
+              "items": {
+                "allOf": [{ "$ref": "#/$defs/mark" }],
+                "required": ["x", "y"],
+                "properties": { "x": { "type": "number" }, "y": { "type": "number" } }
+              }
+            },
+            "segments": {
+              "type": "array",
+              "maxItems": 12,
+              "items": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": { "type": "string" }
+              }
+            },
             "size": { "$ref": "#/$defs/size" },
             "xLabel": { "$ref": "#/$defs/label" },
             "yLabel": { "$ref": "#/$defs/label" }
@@ -119,6 +195,78 @@
             "lines": { "type": "integer", "minimum": 1, "maximum": 10 }
           },
           "required": ["type"]
+        },
+        {
+          "properties": {
+            "type": { "const": "dialogue" },
+            "lines": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 12,
+              "items": {
+                "type": "object",
+                "required": ["text"],
+                "properties": {
+                  "speaker": { "type": "string", "maxLength": 30 },
+                  "text": { "type": "string", "minLength": 1, "maxLength": 300 }
+                }
+              }
+            }
+          },
+          "required": ["type", "lines"]
+        },
+        {
+          "properties": {
+            "type": { "const": "matching" },
+            "pairs": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 12,
+              "items": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": { "type": "string", "minLength": 1, "maxLength": 200 }
+              }
+            }
+          },
+          "required": ["type", "pairs"]
+        },
+        {
+          "properties": {
+            "type": { "const": "order" },
+            "items": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 10,
+              "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+            },
+            "unit": { "enum": ["words", "lines"] }
+          },
+          "required": ["type", "items"]
+        },
+        {
+          "properties": {
+            "type": { "const": "parts" },
+            "shape": { "enum": ["bar", "grid"] },
+            "items": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 4,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "parts": { "type": "integer", "minimum": 1, "maximum": 24 },
+                  "rows": { "type": "integer", "minimum": 1, "maximum": 12 },
+                  "columns": { "type": "integer", "minimum": 1, "maximum": 12 },
+                  "shaded": { "type": "integer", "minimum": 0 },
+                  "label": { "$ref": "#/$defs/label" },
+                  "color": { "$ref": "#/$defs/color" }
+                }
+              }
+            }
+          },
+          "required": ["type", "items"]
         }
       ]
     }

@@ -4,7 +4,8 @@ import { boardAction } from '../helpers/board-menu.js';
 
 // The first example lesson from the instructions chatbots read.
 const instructions = readFileSync(new URL('../../public/llms.txt', import.meta.url), 'utf8');
-const example = /```json\n([\s\S]*?)```/.exec(instructions)[1];
+const examples = [...instructions.matchAll(/```json\n([\s\S]*?)```/g)].map((match) => match[1]);
+const example = examples[0];
 const answer = `Here is your lesson:\n\n\`\`\`json\n${example}\`\`\`\n`;
 
 async function current(page) {
@@ -40,7 +41,8 @@ test('imports a pasted chatbot answer as a laid-out lesson template', async ({ p
   );
   await expect(page.locator('#boardName')).toHaveText('Fractions: halves and quarters');
   await expect(page.locator('#boardTemplateBadge')).toBeVisible();
-  const pages = JSON.parse(example).pages.length;
+  // Its practice has gaps, so the board adds an answers page.
+  const pages = JSON.parse(example).pages.length + 1;
   await expect(page.locator('#pageMenuButton')).toHaveText(`1 / ${pages}`);
   const board = await current(page);
   expect(board.template).toBe(true);
@@ -225,4 +227,49 @@ test('opens each lesson page fitted to the screen', async ({ page, isMobile }) =
   expect(zoom).toBeGreaterThanOrEqual(50);
   await page.locator('#nextPage').click();
   await expect(page.locator('#zoomReset')).toHaveText('100%');
+});
+
+test('lays out maths on grid paper with numbered axes and a generated answers page', async ({
+  page,
+}) => {
+  const panel = await openImport(page);
+  await panel.getByRole('textbox').fill(examples[2]);
+  await panel.getByRole('button', { name: 'Import', exact: true }).click();
+  await expect(panel).toHaveCount(0);
+  const board = await current(page);
+  expect(board.background.pattern).toBe('grid');
+  const lesson = JSON.parse(examples[2]);
+  expect(board.pages).toHaveLength(lesson.pages.length + 1);
+  const objects = (p) => p.commands.map((c) => c.object).filter(Boolean);
+  const first = objects(board.pages[0]);
+  expect(first.filter((o) => o.kind === 'axes')).toHaveLength(1);
+  // Three plotted points and the three sides of the triangle between them.
+  expect(first.filter((o) => o.kind === 'ellipse' && o.fill?.solid)).toHaveLength(3);
+  expect(first.filter((o) => o.kind === 'line')).toHaveLength(3);
+  // The practice page shows blanks; the last page has the answers.
+  const words = (p) =>
+    objects(p)
+      .flatMap((o) => o.paragraphs ?? [])
+      .map((paragraph) => paragraph.runs.map((run) => run.text).join(''));
+  expect(words(board.pages[1]).join(' ')).toContain('The shape ABC is a ');
+  expect(words(board.pages[1]).join(' ')).not.toContain('triangle');
+  expect(words(board.pages.at(-1))).toContain('Answers');
+  expect(words(board.pages.at(-1)).join(' ')).toContain('The shape ABC is a triangle.');
+});
+
+test('lays out a dialogue and a matching exercise for language lessons', async ({ page }) => {
+  const panel = await openImport(page);
+  await panel.getByRole('textbox').fill(examples[1]);
+  await panel.getByRole('button', { name: 'Import', exact: true }).click();
+  await expect(panel).toHaveCount(0);
+  const board = await current(page);
+  expect(board.background.pattern).toBe('blank');
+  const objects = (p) => p.commands.map((c) => c.object).filter(Boolean);
+  const bubbles = objects(board.pages[1]).filter((o) => o.kind === 'speechBubble');
+  expect(bubbles).toHaveLength(4);
+  // Ana on the left, Ben on the right.
+  expect(bubbles[0].start.x).toBeLessThan(bubbles[1].start.x);
+  const table = objects(board.pages[2]).find((o) => o.kind === 'table');
+  expect(table.rows).toHaveLength(4);
+  expect(table.columnWidths).toHaveLength(3);
 });

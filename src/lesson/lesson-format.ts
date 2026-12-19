@@ -21,6 +21,17 @@ export const LESSON_LIMITS = {
   label: 100,
   intervals: 20,
   spaceLines: 10,
+  dialogueLines: 12,
+  speaker: 30,
+  pairs: 12,
+  orderItems: 10,
+  marks: 12,
+  jumps: 10,
+  axisRange: 10,
+  segments: 12,
+  models: 4,
+  parts: 24,
+  gridSide: 12,
 } as const;
 export const BLOCK_TYPES = [
   'text',
@@ -30,6 +41,10 @@ export const BLOCK_TYPES = [
   'numberLine',
   'axes',
   'space',
+  'dialogue',
+  'matching',
+  'order',
+  'parts',
 ] as const;
 export const COLOR_NAMES = ['graphite', 'slate', 'blue', 'green', 'amber', 'rose'] as const;
 export const SHAPE_NAMES = [
@@ -44,6 +59,11 @@ export const SIZES = ['small', 'medium', 'large'] as const;
 export const TEXT_SIZES = ['small', 'normal', 'large'] as const;
 export const ALIGNS = ['left', 'center', 'right'] as const;
 export const FILLS = ['none', 'light', 'solid'] as const;
+export const PAPERS = ['blank', 'grid', 'lined', 'dotted'] as const;
+export const ORDER_UNITS = ['words', 'lines'] as const;
+export const PART_SHAPES = ['bar', 'grid'] as const;
+/** Title of the page the app adds for `{{answers}}`, matching and order keys. */
+export const DEFAULT_ANSWERS_TITLE = 'Answers';
 
 export type ColorName = (typeof COLOR_NAMES)[number];
 export type LessonSize = (typeof SIZES)[number];
@@ -57,7 +77,7 @@ export type LessonBlock =
       align: (typeof ALIGNS)[number];
       color: ColorName;
     }
-  | { type: 'bullets'; items: string[]; numbered: boolean }
+  | { type: 'bullets'; items: string[]; numbered: boolean; lettered?: boolean }
   | { type: 'table'; rows: string[][]; header: boolean }
   | {
       type: 'shapes';
@@ -69,9 +89,45 @@ export type LessonBlock =
         fill: (typeof FILLS)[number];
       }[];
     }
-  | { type: 'numberLine'; from: number; to: number; step: number; labels: string[] | null }
-  | { type: 'axes'; size: LessonSize; xLabel: string; yLabel: string }
-  | { type: 'space'; label: string; lines: number };
+  | {
+      type: 'numberLine';
+      from: number;
+      to: number;
+      step: number;
+      labels: string[] | null;
+      points: LessonMark[];
+      jumps: { from: number; to: number; label: string }[];
+    }
+  | {
+      type: 'axes';
+      size: LessonSize;
+      xLabel: string;
+      yLabel: string;
+      /** Numbered axes: integer ranges that include 0. Null keeps plain, unnumbered axes. */
+      range: { x: [number, number]; y: [number, number] } | null;
+      points: (LessonMark & { y: number })[];
+      /** Pairs of indexes into `points`. */
+      segments: [number, number][];
+    }
+  | { type: 'space'; label: string; lines: number }
+  | { type: 'dialogue'; lines: { speaker: string; text: string }[] }
+  | {
+      type: 'parts';
+      shape: (typeof PART_SHAPES)[number];
+      items: { rows: number; columns: number; shaded: number; label: string; color: ColorName }[];
+    };
+
+/** A labelled point: `at` on a number line, `at` as x on axes. */
+export interface LessonMark {
+  at: number;
+  label: string;
+  color: ColorName;
+}
+/** The key lines of one page, for the answers page. */
+export interface LessonAnswers {
+  pageTitle: string;
+  lines: string[];
+}
 
 export interface LessonPage {
   title: string;
@@ -80,6 +136,9 @@ export interface LessonPage {
 export interface Lesson {
   title: string;
   pages: LessonPage[];
+  paper: (typeof PAPERS)[number];
+  answersTitle: string;
+  answers: LessonAnswers[];
 }
 /** A problem in the input. `key` is an i18n key; `path` stays in JSON form for the chatbot. */
 export interface LessonIssue {
@@ -168,6 +227,42 @@ export function plainText(text: string): string {
     .join('');
 }
 
+const BLANK = /\{\{([^{}\n]*?\S[^{}\n]*?)\}\}/gu;
+/**
+ * `{{answer}}` gaps: `shown` has a line of underscores about as long as the answer, `filled`
+ * has the answer in bold (null when there is no gap). An empty or unclosed `{{` stays as written.
+ */
+export function blanks(text: string): { shown: string; filled: string | null } {
+  let found = false;
+  const shown = text.replace(BLANK, (_, answer: string) => {
+    found = true;
+    return '_'.repeat(Math.min(16, Math.max(5, plainText(answer.trim()).length + 2)));
+  });
+  if (!found) return { shown: text, filled: null };
+  return { shown, filled: text.replace(BLANK, (_, answer: string) => `**${answer.trim()}**`) };
+}
+
+/** A stable shuffle (mulberry32 seeded by the text), never the original order. */
+export function shuffled<T>(items: readonly T[], seedText: string): T[] {
+  let seed = 0;
+  for (const char of seedText) seed = (Math.imul(seed, 31) + char.codePointAt(0)!) | 0;
+  const random = () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  if (result.length > 1 && result.every((item, i) => item === items[i]))
+    result.push(result.shift()!);
+  return result;
+}
+const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
+
 class Problems {
   issues: LessonIssue[] = [];
   warnings: LessonIssue[] = [];
@@ -235,6 +330,10 @@ export function parseLesson(input: string): LessonResult {
   if (version !== LESSON_VERSION) problems.add('version', 'lessonBadChoice', { choices: '1' });
 
   const title = text(raw.title, 'title', LESSON_LIMITS.title, problems, true);
+  const paper = choice(raw.paper, 'paper', PAPERS, 'blank', problems);
+  const answersTitle =
+    text(raw.answersTitle, 'answersTitle', LESSON_LIMITS.title, problems) || DEFAULT_ANSWERS_TITLE;
+  const answers: LessonAnswers[] = [];
   const pages: LessonPage[] = [];
   const rawPages = list(raw.pages, 'pages', LESSON_LIMITS.pages, problems, true);
   rawPages.forEach((page, index) => {
@@ -245,18 +344,36 @@ export function parseLesson(input: string): LessonResult {
     }
     const pageTitle = text(page.title, `${path}.title`, LESSON_LIMITS.title, problems);
     const blocks: LessonBlock[] = [];
+    const keys: string[] = [];
     list(page.blocks, `${path}.blocks`, LESSON_LIMITS.blocks, problems).forEach((block, b) => {
-      const parsed = parseBlock(block, `${path}.blocks[${b}]`, problems);
+      const parsed = parseBlock(block, `${path}.blocks[${b}]`, problems, keys);
       if (parsed) blocks.push(parsed);
     });
     if (!pageTitle && !blocks.length && !problems.issues.length) problems.add(path, 'lessonEmpty');
     pages.push({ title: pageTitle, blocks });
+    if (keys.length) answers.push({ pageTitle, lines: keys });
   });
   if (problems.issues.length) return { ok: false, issues: problems.issues };
-  return { ok: true, lesson: { title, pages }, warnings: problems.warnings };
+  return {
+    ok: true,
+    lesson: { title, pages, paper, answersTitle, answers },
+    warnings: problems.warnings,
+  };
 }
 
-function parseBlock(value: unknown, path: string, problems: Problems): LessonBlock | null {
+/** Text that may hold `{{answer}}` gaps: returns what students see, and keeps the key. */
+function gapped(value: string, keys: string[]): string {
+  const gap = blanks(value);
+  if (gap.filled !== null) keys.push(gap.filled);
+  return gap.shown;
+}
+
+function parseBlock(
+  value: unknown,
+  path: string,
+  problems: Problems,
+  keys: string[]
+): LessonBlock | null {
   if (!isRecord(value)) {
     problems.add(path, 'lessonNotObject');
     return null;
@@ -274,7 +391,7 @@ function parseBlock(value: unknown, path: string, problems: Problems): LessonBlo
     case 'text':
       return {
         type: 'text',
-        text: text(value.text, `${path}.text`, LESSON_LIMITS.text, problems, true),
+        text: gapped(text(value.text, `${path}.text`, LESSON_LIMITS.text, problems, true), keys),
         size: choice(value.size, `${path}.size`, TEXT_SIZES, 'normal', problems),
         bold: value.bold === true,
         align: choice(value.align, `${path}.align`, ALIGNS, 'left', problems),
@@ -282,7 +399,8 @@ function parseBlock(value: unknown, path: string, problems: Problems): LessonBlo
       };
     case 'bullets': {
       const items = list(value.items, `${path}.items`, LESSON_LIMITS.bullets, problems, true).map(
-        (item, index) => text(item, `${path}.items[${index}]`, LESSON_LIMITS.bullet, problems, true)
+        (item, index) =>
+          gapped(text(item, `${path}.items[${index}]`, LESSON_LIMITS.bullet, problems, true), keys)
       );
       return { type: 'bullets', items, numbered: value.numbered === true };
     }
@@ -302,7 +420,21 @@ function parseBlock(value: unknown, path: string, problems: Problems): LessonBlo
       const columns = Math.max(0, ...rows.map((row) => row.length));
       return {
         type: 'table',
-        rows: rows.map((row) => [...row, ...Array<string>(columns - row.length).fill('')]),
+        // A row with gaps is one key line: its cells filled in, joined by dashes.
+        rows: rows.map((row) => {
+          const cells = row.map((cell) => blanks(cell));
+          if (cells.some((cell) => cell.filled !== null))
+            keys.push(
+              cells
+                .map((cell, c) => cell.filled ?? row[c])
+                .filter((cell) => cell.trim())
+                .join(' – ')
+            );
+          return [
+            ...cells.map((cell) => cell.shown),
+            ...Array<string>(columns - row.length).fill(''),
+          ];
+        }),
         header: value.header !== false,
       };
     }
@@ -362,15 +494,115 @@ function parseBlock(value: unknown, path: string, problems: Problems): LessonBlo
         if (labels.length !== intervals + 1)
           problems.add(`${path}.labels`, 'lessonLabelCount', { count: intervals + 1 });
       }
-      return { type: 'numberLine', from, to, step, labels };
+      const inside = (n: number | null, at: string) => {
+        if (n === null) problems.add(at, 'lessonNotNumber');
+        else if (n < from || n > to) problems.add(at, 'lessonOutside', { min: from, max: to });
+        return n ?? from;
+      };
+      const points = marks(value.points, `${path}.points`, problems, (mark, at) => ({
+        at: inside(number(mark.at), `${at}.at`),
+      }));
+      const jumps = list(value.jumps, `${path}.jumps`, LESSON_LIMITS.jumps, problems).map(
+        (jump, index) => {
+          const at = `${path}.jumps[${index}]`;
+          const source = isRecord(jump) ? jump : {};
+          if (!isRecord(jump)) problems.add(at, 'lessonNotObject');
+          return {
+            from: inside(number(source.from), `${at}.from`),
+            to: inside(number(source.to), `${at}.to`),
+            label: text(source.label, `${at}.label`, LESSON_LIMITS.label, problems),
+          };
+        }
+      );
+      return { type: 'numberLine', from, to, step, labels, points, jumps };
     }
     case 'axes':
+      return parseAxes(value, path, problems);
+    case 'dialogue': {
+      const lines = list(value.lines, `${path}.lines`, LESSON_LIMITS.dialogueLines, problems, true);
       return {
-        type: 'axes',
-        size: choice(value.size, `${path}.size`, SIZES, 'medium', problems),
-        xLabel: text(value.xLabel, `${path}.xLabel`, LESSON_LIMITS.label, problems),
-        yLabel: text(value.yLabel, `${path}.yLabel`, LESSON_LIMITS.label, problems),
+        type: 'dialogue',
+        lines: lines.map((line, index) => {
+          const at = `${path}.lines[${index}]`;
+          const source = isRecord(line) ? line : {};
+          if (!isRecord(line)) problems.add(at, 'lessonNotObject');
+          return {
+            speaker: text(source.speaker, `${at}.speaker`, LESSON_LIMITS.speaker, problems),
+            text: gapped(
+              text(source.text, `${at}.text`, LESSON_LIMITS.bullet, problems, true),
+              keys
+            ),
+          };
+        }),
       };
+    }
+    case 'matching': {
+      // Shown as a table: numbered left side, a column to write the letter, lettered right side.
+      const pairs = list(value.pairs, `${path}.pairs`, LESSON_LIMITS.pairs, problems, true).map(
+        (pair, index) => {
+          const at = `${path}.pairs[${index}]`;
+          const sides = list(pair, at, 2, problems, true);
+          if (sides.length !== 2 && sides.length) problems.add(at, 'lessonPair');
+          return [0, 1].map((side) =>
+            text(sides[side], `${at}[${side}]`, LESSON_LIMITS.cell, problems, true)
+          );
+        }
+      );
+      if (pairs.length === 1) problems.add(`${path}.pairs`, 'lessonTooFew', { min: 2 });
+      const order = shuffled(
+        pairs.map((_, index) => index),
+        pairs.map((pair) => pair.join('|')).join('\n')
+      );
+      keys.push(
+        pairs.map((_, index) => `${index + 1} – ${LETTERS[order.indexOf(index)]}`).join(', ')
+      );
+      return {
+        type: 'table',
+        header: false,
+        rows: pairs.map((pair, index) => [
+          `${index + 1}. ${pair[0]}`,
+          '',
+          `${LETTERS[index]}. ${pairs[order[index]]?.[1] ?? ''}`,
+        ]),
+      };
+    }
+    case 'order': {
+      const unit = choice(value.unit, `${path}.unit`, ORDER_UNITS, 'words', problems);
+      const items = list(
+        value.items,
+        `${path}.items`,
+        LESSON_LIMITS.orderItems,
+        problems,
+        true
+      ).map((item, index) =>
+        text(item, `${path}.items[${index}]`, LESSON_LIMITS.bullet, problems, true)
+      );
+      const spaced = (words: string) => words.replace(/_/g, ' ');
+      if (unit === 'lines') {
+        // Sentences in a shuffled order, lettered; the key is the letters in the right order.
+        const order = shuffled(
+          items.map((_, index) => index),
+          items.join('\n')
+        );
+        keys.push(items.map((_, index) => LETTERS[order.indexOf(index)]).join(', '));
+        return {
+          type: 'bullets',
+          items: order.map((index) => spaced(items[index])),
+          numbered: false,
+          lettered: true,
+        };
+      }
+      // Each sentence's words scrambled; final punctuation stays at the end; "_" joins words.
+      const scrambled = items.map((item) => {
+        const [, body, end] = /^(.*?)([.!?…]*)$/u.exec(item.trim())!;
+        const words = body.split(/\s+/u).filter(Boolean);
+        return `${shuffled(words, item).map(spaced).join(' / ')}${end ? ` ${end}` : ''}`;
+      });
+      keys.push(...items.map(spaced));
+      return { type: 'bullets', items: scrambled, numbered: true };
+    }
+    case 'parts':
+      return parseParts(value, path, problems);
     case 'space': {
       let lines = value.lines === undefined || value.lines === null ? 3 : number(value.lines);
       if (
@@ -389,6 +621,143 @@ function parseBlock(value: unknown, path: string, problems: Problems): LessonBlo
       };
     }
   }
+}
+
+/** Labelled points: `place` reads the position fields of each one. */
+function marks<T extends object>(
+  value: unknown,
+  path: string,
+  problems: Problems,
+  place: (mark: Record<string, unknown>, at: string) => T
+): (T & { label: string; color: ColorName })[] {
+  return list(value, path, LESSON_LIMITS.marks, problems).map((mark, index) => {
+    const at = `${path}[${index}]`;
+    const source = isRecord(mark) ? mark : {};
+    if (!isRecord(mark)) problems.add(at, 'lessonNotObject');
+    return {
+      ...place(source, at),
+      label: text(source.label, `${at}.label`, LESSON_LIMITS.label, problems),
+      color: choice(source.color, `${at}.color`, COLOR_NAMES, 'blue', problems),
+    };
+  });
+}
+
+function parseAxes(
+  value: Record<string, unknown>,
+  path: string,
+  problems: Problems
+): Extract<LessonBlock, { type: 'axes' }> {
+  const limit = LESSON_LIMITS.axisRange;
+  const range = (key: 'x' | 'y'): [number, number] | null => {
+    const raw = value[key];
+    if (raw === undefined || raw === null) return null;
+    const ends = list(raw, `${path}.${key}`, 2, problems).map(number);
+    const [min, max] = ends;
+    if (
+      ends.length !== 2 ||
+      min === null ||
+      max === null ||
+      !Number.isInteger(min) ||
+      !Number.isInteger(max) ||
+      !(min <= 0 && 0 <= max && min < max) ||
+      Math.max(-min, max) > limit
+    ) {
+      problems.add(`${path}.${key}`, 'lessonAxisRange', { max: limit });
+      return null;
+    }
+    return [min, max];
+  };
+  const x = range('x'),
+    y = range('y');
+  const points = marks(value.points, `${path}.points`, problems, (mark, at) => {
+    const px = number(mark.x),
+      py = number(mark.y);
+    if (px === null) problems.add(`${at}.x`, 'lessonNotNumber');
+    if (py === null) problems.add(`${at}.y`, 'lessonNotNumber');
+    return { at: px ?? 0, y: py ?? 0 };
+  });
+  // Points without a range get one that holds them all (at least -5 to 5).
+  let numbered: { x: [number, number]; y: [number, number] } | null = null;
+  if (x || y || points.length) {
+    const reach = Math.min(
+      limit,
+      Math.max(5, ...points.map((p) => Math.ceil(Math.max(Math.abs(p.at), Math.abs(p.y)))))
+    );
+    numbered = { x: x ?? y ?? [-reach, reach], y: y ?? x ?? [-reach, reach] };
+    points.forEach((p, index) => {
+      const at = `${path}.points[${index}]`;
+      const [xMin, xMax] = numbered!.x,
+        [yMin, yMax] = numbered!.y;
+      if (p.at < xMin || p.at > xMax)
+        problems.add(`${at}.x`, 'lessonOutside', { min: xMin, max: xMax });
+      if (p.y < yMin || p.y > yMax)
+        problems.add(`${at}.y`, 'lessonOutside', { min: yMin, max: yMax });
+    });
+  }
+  const segments = list(value.segments, `${path}.segments`, LESSON_LIMITS.segments, problems).map(
+    (segment, index): [number, number] => {
+      const at = `${path}.segments[${index}]`;
+      const ends = list(segment, at, 2, problems).map((label) =>
+        points.findIndex((p) => typeof label === 'string' && p.label === label)
+      );
+      if (ends.length !== 2 || ends.includes(-1)) {
+        problems.add(at, 'lessonUnknownPoint');
+        return [0, 0];
+      }
+      return [ends[0], ends[1]];
+    }
+  );
+  return {
+    type: 'axes',
+    size: choice(value.size, `${path}.size`, SIZES, 'medium', problems),
+    xLabel: text(value.xLabel, `${path}.xLabel`, LESSON_LIMITS.label, problems),
+    yLabel: text(value.yLabel, `${path}.yLabel`, LESSON_LIMITS.label, problems),
+    range: numbered,
+    points,
+    segments,
+  };
+}
+
+function parseParts(
+  value: Record<string, unknown>,
+  path: string,
+  problems: Problems
+): Extract<LessonBlock, { type: 'parts' }> {
+  const shape = choice(value.shape, `${path}.shape`, PART_SHAPES, 'bar', problems);
+  const count = (raw: unknown, at: string, min: number, max: number, fallback: number) => {
+    if (raw === undefined || raw === null) {
+      if (fallback < 0) problems.add(at, 'lessonMissing');
+      return Math.max(fallback, min);
+    }
+    const n = number(raw);
+    if (n === null || !Number.isInteger(n) || n < min || n > max) {
+      problems.add(at, 'lessonBadRange', { min, max });
+      return min;
+    }
+    return n;
+  };
+  const items = list(value.items, `${path}.items`, LESSON_LIMITS.models, problems, true).map(
+    (item, index) => {
+      const at = `${path}.items[${index}]`;
+      const source = isRecord(item) ? item : {};
+      if (!isRecord(item)) problems.add(at, 'lessonNotObject');
+      const side = LESSON_LIMITS.gridSide;
+      // A bar is one row of `parts` cells.
+      const rows = shape === 'bar' ? 1 : count(source.rows, `${at}.rows`, 1, side, -1);
+      const columns =
+        shape === 'bar'
+          ? count(source.parts, `${at}.parts`, 1, LESSON_LIMITS.parts, -1)
+          : count(source.columns, `${at}.columns`, 1, side, -1);
+      return {
+        rows,
+        columns,
+        shaded: count(source.shaded, `${at}.shaded`, 0, rows * columns, 0),
+        label: text(source.label, `${at}.label`, LESSON_LIMITS.label, problems),
+        color: choice(source.color, `${at}.color`, COLOR_NAMES, 'blue', problems),
+      };
+    }
+  );
+  return { type: 'parts', shape, items };
 }
 
 function number(value: unknown): number | null {
@@ -411,9 +780,10 @@ function text(
     return '';
   }
   const cleaned = clean(value);
-  // Limits count what the reader sees, not emphasis markers.
-  if (plainText(cleaned).length > max) problems.add(path, 'lessonTooLong', { max });
-  else if (required && !plainText(cleaned).trim()) problems.add(path, 'lessonEmpty');
+  // Limits count what the reader sees: no emphasis markers, gaps as their underscores.
+  const visible = plainText(blanks(cleaned).shown);
+  if (visible.length > max) problems.add(path, 'lessonTooLong', { max });
+  else if (required && !visible.trim()) problems.add(path, 'lessonEmpty');
   return cleaned;
 }
 function list(

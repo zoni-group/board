@@ -6,7 +6,11 @@
     {
       "title": "At the airport ✈️",
       "blocks": [
-        { "type": "text", "text": "By the end you can:", "bold": true },
+        {
+          "type": "text",
+          "text": "By the end you can:",
+          "bold": true
+        },
         {
           "type": "bullets",
           "items": [
@@ -41,40 +45,27 @@
       "title": "At the check-in desk",
       "blocks": [
         {
-          "type": "shapes",
-          "items": [
+          "type": "dialogue",
+          "lines": [
             {
-              "shape": "speechBubble",
-              "label": "==Can I== see your passport, please?",
-              "color": "blue",
-              "fill": "light",
-              "size": "large"
+              "speaker": "Agent",
+              "text": "Good morning. ==Can I== see your passport, please?"
             },
             {
-              "shape": "speechBubble",
-              "label": "Here you are.",
-              "color": "green",
-              "fill": "light",
-              "size": "large"
-            }
-          ]
-        },
-        {
-          "type": "shapes",
-          "items": [
-            {
-              "shape": "speechBubble",
-              "label": "Window or aisle seat?",
-              "color": "blue",
-              "fill": "light",
-              "size": "large"
+              "speaker": "Sam",
+              "text": "Here you are."
             },
             {
-              "shape": "speechBubble",
-              "label": "Window, ==please==.",
-              "color": "green",
-              "fill": "light",
-              "size": "large"
+              "speaker": "Agent",
+              "text": "Thank you. Window or aisle seat?"
+            },
+            {
+              "speaker": "Sam",
+              "text": "Window, ==please==. ==Where is== gate 12?"
+            },
+            {
+              "speaker": "Agent",
+              "text": "Down there, on the left. Have a good flight!"
             }
           ]
         },
@@ -86,43 +77,49 @@
       ]
     },
     {
-      "title": "Your turn",
+      "title": "Match the words",
       "blocks": [
         {
-          "type": "text",
-          "text": "Complete with a word from the vocabulary."
+          "type": "matching",
+          "pairs": [
+            ["boarding pass", "the ticket you show to get on the plane"],
+            ["gate", "the door where you get on the plane"],
+            ["check in", "give your bags and get your boarding pass"],
+            ["carry-on bag", "a small bag you take on the plane"],
+            ["delayed", "later than planned"]
+          ]
         },
+        {
+          "type": "text",
+          "text": "Put the words in order to make polite questions.",
+          "color": "slate"
+        },
+        {
+          "type": "order",
+          "items": ["Can I see your passport?", "Where is gate 12?"]
+        }
+      ]
+    },
+    {
+      "title": "Your turn",
+      "blocks": [
         {
           "type": "bullets",
           "numbered": true,
           "items": [
-            "Our flight is ___. It leaves at 9, not 7.",
-            "Please go to ___ 12.",
-            "Show your ___ to get on the plane.",
-            "You can take one ___ on the plane."
+            "Our flight is {{delayed}}. It leaves at 9, not 7.",
+            "Please go to {{gate}} 12.",
+            "Show your {{boarding pass}} to get on the plane.",
+            "You can take one {{carry-on bag}} on the plane."
           ]
         },
         {
           "type": "space",
           "label": "Write a short dialogue at the gate. Use three new words.",
-          "lines": 5
-        }
-      ]
-    },
-    {
-      "title": "Answers",
-      "blocks": [
-        {
-          "type": "bullets",
-          "numbered": true,
-          "items": [
-            "Our flight is **delayed**.",
-            "Please go to **gate** 12.",
-            "Show your **boarding pass** to get on the plane.",
-            "You can take one **carry-on bag** on the plane."
-          ]
+          "lines": 4
         }
       ]
     }
-  ]
+  ],
+  "paper": "lined"
 }
