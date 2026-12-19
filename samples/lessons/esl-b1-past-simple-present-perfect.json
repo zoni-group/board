@@ -53,7 +53,14 @@
           "type": "numberLine",
           "from": 0,
           "to": 4,
-          "labels": ["2022", "2023", "2024", "2025", "now"]
+          "labels": ["2022", "2023", "2024", "2025", "now"],
+          "jumps": [
+            {
+              "from": 1,
+              "to": 4,
+              "label": "since 2023"
+            }
+          ]
         },
         {
           "type": "shapes",
@@ -82,17 +89,45 @@
       ]
     },
     {
+      "title": "Finish the sentence",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Match the two halves. Look at the **time words**."
+        },
+        {
+          "type": "matching",
+          "pairs": [
+            ["I visited Rome", "*last summer*."],
+            ["I have lived here", "*since* 2020."],
+            ["She finished the book", "two days *ago*."],
+            ["We have known them", "*for* ten years."],
+            ["They have never", "seen snow."]
+          ]
+        },
+        {
+          "type": "text",
+          "text": "Put the words in order.",
+          "color": "slate"
+        },
+        {
+          "type": "order",
+          "items": ["Have you ever been to Japan?", "I have just finished my homework."]
+        }
+      ]
+    },
+    {
       "title": "Choose the right form",
       "blocks": [
         {
           "type": "bullets",
           "numbered": true,
           "items": [
-            "I ___ (see) that film last night.",
-            "___ you ever ___ (try) sushi?",
-            "We ___ (live) in Miami since 2020.",
-            "He ___ (finish) his homework an hour ago.",
-            "They ___ (not arrive) yet."
+            "I {{saw}} (see) that film last night.",
+            "{{Have}} you ever {{tried}} (try) sushi?",
+            "We {{have lived}} (live) in Miami since 2020.",
+            "He {{finished}} (finish) his homework an hour ago.",
+            "They {{haven't arrived}} (not arrive) yet."
           ]
         },
         {
@@ -101,22 +136,7 @@
           "lines": 3
         }
       ]
-    },
-    {
-      "title": "Answers",
-      "blocks": [
-        {
-          "type": "bullets",
-          "numbered": true,
-          "items": [
-            "I **saw** that film last night.",
-            "**Have** you ever **tried** sushi?",
-            "We **have lived** in Miami since 2020.",
-            "He **finished** his homework an hour ago.",
-            "They **haven't arrived** yet."
-          ]
-        }
-      ]
     }
-  ]
+  ],
+  "paper": "lined"
 }

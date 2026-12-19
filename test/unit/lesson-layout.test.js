@@ -7,6 +7,7 @@ import {
   lessonViewport,
   layoutLessonPage,
   numberLineGeometry,
+  withAnswers,
 } from '../../src/lesson/lesson-layout.ts';
 import { normalizeCommand } from '../../src/board/model.ts';
 import { drawShape } from '../../src/board/shapes.ts';
@@ -414,5 +415,200 @@ describe('building the lesson board', () => {
     );
     expect(single).toMatchObject({ name: 'Board', version: 1 });
     expect(single).not.toHaveProperty('template');
+  });
+});
+
+describe('laying out the new blocks', () => {
+  const shapesOf = (commands) =>
+    commands.filter((c) => c.type === 'shape-set').map((c) => c.object);
+  const valid = (commands) => {
+    for (const command of commands) expect(normalizeCommand(command), command.type).not.toBeNull();
+  };
+  const centre = (shape) => ({
+    x: (shape.start.x + shape.end.x) / 2,
+    y: (shape.start.y + shape.end.y) / 2,
+  });
+
+  it('adds an answers page, or puts the keys on top of the last page with that title', () => {
+    const gaps = { type: 'text', text: 'I {{am}} here.' };
+    const lesson = lessonOf([{ title: 'One', blocks: [gaps] }]);
+    const pages = withAnswers(lesson);
+    expect(pages.map((p) => p.title)).toEqual(['One', 'Answers']);
+    expect(pages[1].blocks).toEqual([
+      { type: 'bullets', items: ['I **am** here.'], numbered: true },
+    ]);
+    const merged = withAnswers(
+      lessonOf([
+        { title: 'One', blocks: [gaps] },
+        { title: 'Two', blocks: [gaps] },
+        { title: 'Answers', blocks: [{ type: 'text', text: 'Open answers.' }] },
+      ])
+    );
+    expect(merged.map((p) => p.title)).toEqual(['One', 'Two', 'Answers']);
+    // With keys from several pages, each group is headed by its page title.
+    expect(merged[2].blocks.map((b) => b.text ?? b.items)).toEqual([
+      'One',
+      ['I **am** here.'],
+      'Two',
+      ['I **am** here.'],
+      'Open answers.',
+    ]);
+    const { board } = buildLessonBoard(measuring(), lesson, { fallbackName: 'B', template: false });
+    expect(board.pages).toHaveLength(2);
+    expect(
+      withAnswers(lessonOf([{ title: 'A', blocks: [{ type: 'text', text: 'x' }] }]))
+    ).toHaveLength(1);
+  });
+
+  it('sets the lesson paper as the board background', () => {
+    const lesson = lessonOf([{ title: 'A', blocks: [{ type: 'text', text: 'x' }] }]);
+    const build = (paper) =>
+      buildLessonBoard(measuring(), { ...lesson, paper }, { fallbackName: 'B', template: false })
+        .board.background;
+    expect(build('grid')).toEqual({ pattern: 'grid', spacing: 'medium', color: 'auto' });
+    expect(build('blank').pattern).toBe('blank');
+  });
+
+  it('puts dialogue speakers on alternating sides, in their own colours', () => {
+    const { commands } = layoutLessonPage(
+      measuring(),
+      pageOf({
+        type: 'dialogue',
+        lines: [
+          { speaker: 'Ana', text: 'Hi!' },
+          { speaker: 'Tom', text: 'Hello, nice to meet you. ' + 'word '.repeat(30) },
+          { speaker: 'Ana', text: 'Bye!' },
+        ],
+      })
+    );
+    valid(commands);
+    const bubbles = shapesOf(commands);
+    expect(bubbles.map((b) => b.kind)).toEqual(['speechBubble', 'speechBubble', 'speechBubble']);
+    expect(bubbles[0].start.x).toBe(PAGE.left);
+    expect(bubbles[1].end.x).toBe(PAGE.left + PAGE.width);
+    expect(bubbles[2].start.x).toBe(PAGE.left);
+    expect(bubbles[0].inkRaw).toBe(bubbles[2].inkRaw);
+    expect(bubbles[0].inkRaw).not.toBe(bubbles[1].inkRaw);
+    // Bubbles stack downwards; the long line wraps inside a wide bubble's body.
+    expect(bubbles[1].start.y).toBeGreaterThan(bubbles[0].end.y);
+    expect(bubbles[2].start.y).toBeGreaterThan(bubbles[1].end.y);
+    expect(bubbles[1].end.x - bubbles[1].start.x).toBe(600);
+    const ctx = measuring();
+    const body = texts(commands).find((t) => lineText(t.paragraphs[0]).startsWith('Hello'));
+    const { bounds } = layoutText(ctx, body);
+    expect(bounds.x).toBeGreaterThanOrEqual(bubbles[1].start.x);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(bubbles[1].end.x);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(
+      bubbles[1].start.y + (bubbles[1].end.y - bubbles[1].start.y) * 0.78
+    );
+  });
+
+  it('marks points and draws jumps between the right ticks of a number line', () => {
+    const { commands } = layoutLessonPage(
+      measuring(),
+      pageOf({
+        type: 'numberLine',
+        from: 0,
+        to: 10,
+        points: [{ at: 4, label: 'A' }],
+        jumps: [{ from: 2, to: 5, label: '+3' }],
+      })
+    );
+    valid(commands);
+    const line = shapesOf(commands).find((s) => s.kind === 'numberLine');
+    const { ticks } = numberLineGeometry(10, line.start.y);
+    const point = shapesOf(commands).find((s) => s.kind === 'ellipse');
+    expect(centre(point)).toEqual({ x: ticks[4], y: line.start.y });
+    expect(point.fill.solid).toBe(true);
+    const strokes = commands.filter((c) => c.type === 'stroke');
+    expect(strokes).toHaveLength(2);
+    const arc = strokes[0].points;
+    expect(arc[0].x).toBeCloseTo(ticks[2]);
+    expect(arc.at(-1).x).toBeCloseTo(ticks[5]);
+    expect(Math.min(...arc.map((p) => p.y))).toBeLessThan(line.start.y - 20);
+    // The title, the jump and point labels all sit above the line, with room to spare.
+    const labels = texts(commands).filter((t) => ['+3', 'A'].includes(lineText(t.paragraphs[0])));
+    expect(labels).toHaveLength(2);
+    const titleBottom = layoutText(measuring(), texts(commands)[0]).bounds;
+    for (const label of labels) {
+      expect(label.position.y).toBeLessThan(line.start.y);
+      expect(label.position.y).toBeGreaterThanOrEqual(titleBottom.y + titleBottom.height);
+    }
+  });
+
+  it('numbers axes one grid cell per unit, with points and segments', () => {
+    const { commands, height } = layoutLessonPage(
+      measuring(),
+      pageOf({
+        type: 'axes',
+        x: [-3, 3],
+        y: [-2, 4],
+        points: [
+          { x: 2, y: 3, label: 'A' },
+          { x: -1, y: 0, label: 'B' },
+        ],
+        segments: [['A', 'B']],
+      })
+    );
+    valid(commands);
+    const axes = shapesOf(commands).find((s) => s.kind === 'axes');
+    // Square around the origin, 32 per unit, reaching one cell past the farthest value (4).
+    expect(axes.end.x - axes.start.x).toBe(2 * 32 * 5);
+    expect(axes.end.y - axes.start.y).toBe(2 * 32 * 5);
+    expect(axes.step).toBe(32);
+    const origin = centre(axes);
+    expect(origin.x % 32).toBe(0);
+    expect(origin.y % 32).toBe(0);
+    const [a, b] = shapesOf(commands).filter((s) => s.kind === 'ellipse');
+    expect(centre(a)).toEqual({ x: origin.x + 64, y: origin.y - 96 });
+    expect(centre(b)).toEqual({ x: origin.x - 32, y: origin.y });
+    const segment = shapesOf(commands).find((s) => s.kind === 'line');
+    expect(segment.start).toEqual(centre(a));
+    expect(segment.end).toEqual(centre(b));
+    // Tick numbers only within each range: -3..3 across, -2..4 up, none at the origin.
+    const numbers = texts(commands)
+      .map((t) => lineText(t.paragraphs[0]))
+      .filter((t) => /^-?\d+$/.test(t));
+    expect(numbers.sort()).toEqual(
+      ['-3', '-2', '-1', '1', '2', '3', '-2', '-1', '1', '2', '3', '4'].sort()
+    );
+    expect(height).toBeGreaterThan(2 * 32 * 5);
+  });
+
+  it('draws fraction bars at one width, and arrays of grid cells', () => {
+    const { commands } = layoutLessonPage(
+      measuring(),
+      pageOf(
+        {
+          type: 'parts',
+          items: [
+            { parts: 2, shaded: 1, label: '1/2' },
+            { parts: 4, shaded: 2, label: '2/4' },
+          ],
+        },
+        { type: 'parts', shape: 'grid', items: [{ rows: 2, columns: 3, shaded: 4, label: '4/6' }] }
+      )
+    );
+    valid(commands);
+    const cells = shapesOf(commands);
+    expect(cells).toHaveLength(2 + 4 + 6);
+    const [half, quarters, grid] = [cells.slice(0, 2), cells.slice(2, 6), cells.slice(6)];
+    const span = (row) => [row[0].start.x, row.at(-1).end.x];
+    expect(span(half)).toEqual(span(quarters));
+    expect(half.filter((c) => c.fill)).toHaveLength(1);
+    expect(quarters.filter((c) => c.fill)).toHaveLength(2);
+    expect(grid.every((c) => c.end.x - c.start.x === 32 && c.end.y - c.start.y === 32)).toBe(true);
+    expect(grid.filter((c) => c.fill)).toHaveLength(4);
+    expect(grid[0].start.y).toBeGreaterThan(quarters[0].end.y);
+  });
+
+  it('letters the lines of an ordering exercise', () => {
+    const { commands } = layoutLessonPage(
+      measuring(),
+      pageOf({ type: 'order', unit: 'lines', items: ['One.', 'Two.'] })
+    );
+    const markers = texts(commands).map((t) => lineText(t.paragraphs[0]));
+    expect(markers).toContain('a.');
+    expect(markers).toContain('b.');
   });
 });

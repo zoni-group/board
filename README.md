@@ -40,7 +40,7 @@ What it does:
 ```txt
 .
 ├─ index.html
-├─ build/          # offline service worker plugin, /ai page generator
+├─ build/          # offline service worker plugin, /ai page generator, lesson checker
 ├─ public/
 │  ├─ ai/           # /ai: lesson instructions for chatbots (generated from llms.txt)
 │  ├─ img/
@@ -49,7 +49,7 @@ What it does:
 ├─ samples/lessons/ # example lessons to import
 ├─ src/
 │  ├─ board/
-│  ├─ lesson/       # lesson format parser and layout
+│  ├─ lesson/       # lesson format parser, layout and checker
 │  ├─ shared/
 │  ├─ styles/
 │  ├─ i18n.ts
@@ -92,6 +92,7 @@ Local development runs at:
 - `npm run dev`: runs Vite locally
 - `npm run typecheck`: checks all application TypeScript without emitting files
 - `npm run docs:ai`: regenerates `public/ai/index.html` from `public/llms.txt`
+- `npm run check:lesson -- lesson.json`: checks a lesson file like **Import lesson…** does
 - `npm run build`: checks types, then creates a production build
 - `npm run preview`: serves the built app locally
 - `npm run lint`: runs ESLint
@@ -468,8 +469,9 @@ for AI, and the app sends nothing anywhere: it only reads the text the teacher p
    board opens, one board page per lesson page, saved as a template unless **Save as
    template** is cleared, so each class gets a fresh copy.
 
-- **Format:** content only (pages of text, lists, tables, shapes, number lines, axes and
-  writing spaces); the app decides every position and size, wrapping text to a 960-unit column
+- **Format:** content only (pages of text, lists, tables, shapes, number lines, axes,
+  writing spaces, dialogues, matching and ordering exercises, and fraction bars or arrays);
+  the app decides every position and size, wrapping text to a 960-unit column
   in the board's fonts and preset colors (the variants for the theme it is imported in).
   Parsing (`src/lesson/lesson-format.ts`) tolerates code fences and text around the JSON,
   ignores unknown fields and skips unknown blocks; layout is in `src/lesson/lesson-layout.ts`.
@@ -477,6 +479,16 @@ for AI, and the app sends nothing anywhere: it only reads the text the teacher p
 - **Emphasis:** `**bold**`, `*italic*` and `==highlight==` inside text, list items, table cells
   and labels become formatted text the teacher can still edit (highlights use the editor's
   yellow, with dark ink in either theme).
+- **Answer keys by the app:** practice is written as gaps (`She {{goes}} to school.`).
+  Students see a blank line; the app writes the key (and the keys of matching and order
+  exercises, which it shuffles the same way every time) on a last page titled
+  `answersTitle` (default "Answers"), or on top of the lesson's own page with that title.
+- **Language and maths:** a `dialogue` alternates speech bubbles left and right, one colour
+  per speaker. Number lines take marked `points` and `jumps` (arcs drawn as pen strokes, so
+  they are timelines too). Axes with `x`/`y` ranges are numbered, one grid cell per unit, with
+  labelled `points` and `segments`. `parts` draws fraction bars at one shared width (a
+  fraction wall) or arrays of grid cells. `"paper": "grid"` (or lined, dotted) sets the board's
+  background, and numbered axes sit on its grid. All of it is ordinary board objects.
 - **Fitted pages:** each page opens zoomed to fit the screen (100% at most, 50% at least),
   its top below the toolbar. Box shapes grow to hold their labels; tables have at most 12
   columns.
@@ -484,8 +496,12 @@ for AI, and the app sends nothing anywhere: it only reads the text the teacher p
   copies them in English, ready to paste back to the chatbot. Lessons that would import with
   skipped parts or very long pages first list them, with **Import anyway**.
 - **Lesson quality:** `llms.txt` asks chatbots for a goals page, a warm-up → present →
-  practise → check path, short text, one idea per page, emoji as small pictures and an
-  "Answers" page, and to state assumed age and level instead of asking.
+  practise → check path, short text, one idea per page, emoji as small pictures and gaps
+  for practice, with tips for language (dialogues, matching, stress, IPA) and maths (grid
+  paper, worked examples, Unicode symbols), and to state assumed age and level.
+- **Checker for coding agents:** `npm run check:lesson -- lesson.json` (or `-` for standard
+  input) runs the app's own parser and layout through Vite and prints the problems, notes
+  and estimated page heights. Exit code 0: ready; 1: refused; 2: imports with notes.
 - **Published instructions:** `public/llms.txt` is the single source. `public/ai/index.html`
   is generated from it (`npm run docs:ai`), and `public/lesson-format/v1.json` is the JSON
   Schema. Unit tests fail if the page, the schema's limits or the examples drift from what
@@ -493,8 +509,8 @@ for AI, and the app sends nothing anywhere: it only reads the text the teacher p
 - Lessons written by AI can contain mistakes: teachers should review them before class.
 - **Sample lessons** in `samples/lessons/` (ESL A1/A2/B1, maths, science, and one in
   Spanish) can be imported with **Choose file…** to try the feature. They follow the
-  guidance in `llms.txt` (goals first, emphasis, emoji, an answer key last), and a unit test
-  keeps them valid. They are not published with the app.
+  guidance in `llms.txt` (goals first, emphasis, emoji, gaps with a generated answer key)
+  and use the new blocks, and a unit test keeps them valid. They are not published with the app.
 
 ## Pages
 

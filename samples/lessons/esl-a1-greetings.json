@@ -6,7 +6,11 @@
     {
       "title": "Hello! 👋",
       "blocks": [
-        { "type": "text", "text": "By the end you can:", "bold": true },
+        {
+          "type": "text",
+          "text": "By the end you can:",
+          "bold": true
+        },
         {
           "type": "bullets",
           "items": [
@@ -16,25 +20,26 @@
           ]
         },
         {
-          "type": "shapes",
-          "items": [
+          "type": "dialogue",
+          "lines": [
             {
-              "shape": "speechBubble",
-              "label": "Hi! I'm Ana.",
-              "color": "blue",
-              "fill": "light",
-              "size": "large"
+              "speaker": "Ana",
+              "text": "==Hi!== I'm Ana. What's your name?"
             },
             {
-              "shape": "speechBubble",
-              "label": "Nice to meet you!",
-              "color": "green",
-              "fill": "light",
-              "size": "large"
+              "speaker": "Tom",
+              "text": "I'm Tom. ==Nice to meet you!=="
+            },
+            {
+              "speaker": "Ana",
+              "text": "Nice to meet you too! 👋"
             }
           ]
         },
-        { "type": "text", "text": "Warm-up: say hello to three classmates." }
+        {
+          "type": "text",
+          "text": "Warm-up: say hello to three classmates."
+        }
       ]
     },
     {
@@ -53,6 +58,20 @@
         {
           "type": "text",
           "text": "Use **formal** greetings with teachers and new people at work. Use **informal** greetings with friends and family."
+        },
+        {
+          "type": "text",
+          "text": "Match each **formal** greeting with an **informal** one.",
+          "color": "slate"
+        },
+        {
+          "type": "matching",
+          "pairs": [
+            ["Good morning.", "Hi!"],
+            ["How do you do?", "How are you?"],
+            ["It's a pleasure to meet you.", "Nice to meet you."],
+            ["Goodbye.", "See you later!"]
+          ]
         }
       ]
     },
@@ -69,6 +88,15 @@
             "==I'm a== student. / ==I work as a== ...",
             "==I like== ..."
           ]
+        },
+        {
+          "type": "text",
+          "text": "Put the words in order.",
+          "color": "slate"
+        },
+        {
+          "type": "order",
+          "items": ["My name is Ana.", "I am from Brazil.", "I live in Miami."]
         },
         {
           "type": "text",
@@ -89,10 +117,10 @@
           "type": "bullets",
           "numbered": true,
           "items": [
-            "Good morning, Mr Lee.",
-            "Hi, Tom!",
-            "See you later!",
-            "It's a pleasure to meet you."
+            "{{F}}: Good morning, Mr Lee.",
+            "{{I}}: Hi, Tom!",
+            "{{I}}: See you later!",
+            "{{F}}: It's a pleasure to meet you."
           ]
         },
         {
@@ -101,21 +129,7 @@
           "lines": 4
         }
       ]
-    },
-    {
-      "title": "Answers",
-      "blocks": [
-        {
-          "type": "bullets",
-          "numbered": true,
-          "items": [
-            "**F**: Good morning, Mr Lee.",
-            "**I**: Hi, Tom!",
-            "**I**: See you later!",
-            "**F**: It's a pleasure to meet you."
-          ]
-        }
-      ]
     }
-  ]
+  ],
+  "paper": "lined"
 }

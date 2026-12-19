@@ -6,7 +6,11 @@
     {
       "title": "Water moves in a cycle 💧",
       "blocks": [
-        { "type": "text", "text": "By the end you can:", "bold": true },
+        {
+          "type": "text",
+          "text": "By the end you can:",
+          "bold": true
+        },
         {
           "type": "bullets",
           "items": [
@@ -21,11 +25,34 @@
         {
           "type": "shapes",
           "items": [
-            { "shape": "ellipse", "label": "🌊 Sea", "color": "blue", "fill": "light" },
-            { "shape": "arrow", "label": "evaporation", "size": "small" },
-            { "shape": "speechBubble", "label": "⛅ Clouds", "color": "slate", "fill": "light" },
-            { "shape": "arrow", "label": "rain", "size": "small" },
-            { "shape": "triangle", "label": "⛰️ Hills", "color": "green", "fill": "light" }
+            {
+              "shape": "ellipse",
+              "label": "🌊 Sea",
+              "color": "blue",
+              "fill": "light"
+            },
+            {
+              "shape": "arrow",
+              "label": "evaporation",
+              "size": "small"
+            },
+            {
+              "shape": "speechBubble",
+              "label": "⛅ Clouds",
+              "color": "slate",
+              "fill": "light"
+            },
+            {
+              "shape": "arrow",
+              "label": "rain",
+              "size": "small"
+            },
+            {
+              "shape": "triangle",
+              "label": "⛰️ Hills",
+              "color": "green",
+              "fill": "light"
+            }
           ]
         }
       ]
@@ -49,27 +76,68 @@
       "title": "Check your understanding",
       "blocks": [
         {
+          "type": "matching",
+          "pairs": [
+            ["Evaporation", "Water vapour rises"],
+            ["Condensation", "Clouds form"],
+            ["Precipitation", "Rain falls"],
+            ["Collection", "Water gathers in the sea"]
+          ]
+        },
+        {
+          "type": "space",
+          "label": "Draw the water cycle and label the four stages.",
+          "lines": 3
+        }
+      ]
+    },
+    {
+      "title": "Fill the gaps",
+      "blocks": [
+        {
           "type": "bullets",
           "numbered": true,
           "items": [
-            "What makes water evaporate?",
-            "Why do clouds form high in the sky?",
-            "Where does rain go after it falls?"
+            "The ☀️ Sun heats water and it {{evaporates}}.",
+            "Water vapour cools and makes {{clouds}}.",
+            "Water falls as rain, snow or {{hail}}.",
+            "Rivers carry the water back to the {{sea}}."
           ]
         },
-        { "type": "space", "label": "Draw the water cycle and label the four stages.", "lines": 6 }
+        {
+          "type": "text",
+          "text": "Put the stages in order: write the letters.",
+          "color": "slate"
+        },
+        {
+          "type": "order",
+          "unit": "lines",
+          "items": [
+            "Water evaporates from the sea.",
+            "The vapour cools and forms clouds.",
+            "Rain falls on the hills.",
+            "Rivers carry the water back to the sea."
+          ]
+        },
+        {
+          "type": "text",
+          "text": "Explain to a partner: *why* do clouds form high in the sky?",
+          "color": "blue"
+        }
       ]
     },
     {
       "title": "Answers",
       "blocks": [
         {
+          "type": "text",
+          "text": "Explain to a partner:",
+          "bold": true
+        },
+        {
           "type": "bullets",
-          "numbered": true,
           "items": [
-            "Heat from the **Sun**.",
-            "The air is **cold** up high, so water vapour **condenses**.",
-            "Into rivers, lakes and the sea (**collection**), then the cycle starts again."
+            "Clouds form high up because the air is **cold** there, so water vapour **condenses**."
           ]
         }
       ]

@@ -2,6 +2,7 @@
   "format": "zoni-lesson",
   "version": 1,
   "title": "Maths: Points on a coordinate plane",
+  "paper": "grid",
   "pages": [
     {
       "title": "The coordinate plane",
@@ -18,14 +19,38 @@
         {
           "type": "text",
           "text": "A point is written as ==(x, y)==: first go **across**, then go **up or down**."
+        }
+      ]
+    },
+    {
+      "title": "Worked example",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "To plot **A(2, 3)**: start at 0, go **2 right**, then **3 up**."
         },
-        { "type": "axes", "size": "medium", "xLabel": "x", "yLabel": "y" }
+        {
+          "type": "axes",
+          "x": [-5, 5],
+          "y": [-5, 5],
+          "xLabel": "x",
+          "yLabel": "y",
+          "points": [{ "x": 2, "y": 3, "label": "A(2, 3)", "color": "green" }]
+        }
       ]
     },
     {
       "title": "Positive and negative numbers",
       "blocks": [
-        { "type": "numberLine", "from": -5, "to": 5 },
+        {
+          "type": "numberLine",
+          "from": -5,
+          "to": 5,
+          "jumps": [
+            { "from": 0, "to": 3, "label": "+3" },
+            { "from": 0, "to": -4, "label": "−4" }
+          ]
+        },
         {
           "type": "bullets",
           "items": [
@@ -47,32 +72,33 @@
       ]
     },
     {
-      "title": "Plot these points",
+      "title": "Name the shape",
       "blocks": [
         {
-          "type": "table",
-          "rows": [
-            ["Point", "x", "y", "Quadrant"],
-            ["A", "2", "3", ""],
-            ["B", "-4", "1", ""],
-            ["C", "-2", "-3", ""],
-            ["D", "5", "-2", ""]
+          "type": "axes",
+          "x": [-5, 5],
+          "y": [-5, 5],
+          "points": [
+            { "x": -3, "y": 1, "label": "P" },
+            { "x": 2, "y": 1, "label": "Q" },
+            { "x": 2, "y": -3, "label": "R" },
+            { "x": -3, "y": -3, "label": "S" }
+          ],
+          "segments": [
+            ["P", "Q"],
+            ["Q", "R"],
+            ["R", "S"],
+            ["S", "P"]
           ]
         },
-        { "type": "axes", "size": "medium", "xLabel": "x", "yLabel": "y" }
-      ]
-    },
-    {
-      "title": "Answers",
-      "blocks": [
         {
           "type": "table",
           "rows": [
             ["Point", "(x, y)", "Quadrant"],
-            ["A", "(2, 3)", "**I**"],
-            ["B", "(-4, 1)", "**II**"],
-            ["C", "(-2, -3)", "**III**"],
-            ["D", "(5, -2)", "**IV**"]
+            ["P", "({{-3, 1}})", "{{II}}"],
+            ["Q", "({{2, 1}})", "{{I}}"],
+            ["R", "({{2, -3}})", "{{IV}}"],
+            ["S", "({{-3, -3}})", "{{III}}"]
           ]
         }
       ]

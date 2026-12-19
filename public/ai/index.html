@@ -40,26 +40,45 @@ never positions, sizes in pixels or styles.
 ## How to make a good lesson
 
 - Page 1 states the goal: the topic, then "By the end you can…" with 2 or 3 goals.
-- Follow a clear path: warm-up, present, practise, then produce or check. For language
-  lessons use presentation, practice, production, and put the CEFR level in the title
-  (for example "ESL A2: At the airport").
+- Follow a clear path: warm-up, present, practise, then produce or check.
 - One idea per page, 3 to 5 blocks per page. Every page should fit one screen: split long
   content into more pages instead of making a page longer.
 - Keep text short: about 40 words at most per text block, bullets under 12 words, shape
   labels of 1 to 5 words. Use concrete examples.
-- Mark what matters inside text, list items, table cells and labels:
+- Mark what matters inside text, list items, table cells, dialogue lines and labels:
   **bold** for key words, *italic* for examples, ==highlight== for the form students should
-  notice. Example: "She ==has lost== her **keys**." Use the markers sparingly. Write × for
-  multiplication, not *.
+  notice. Example: "She ==has lost== her **keys**." Use the markers sparingly.
 - Emoji work as small pictures: "🍎 apple", "🌧️ rain".
 - Give colors a meaning and keep it, for example green for correct examples and rose for
   mistakes.
-- When there is practice, end with a page titled "Answers" (in the lesson's language) with
-  the answer key. The teacher keeps it out of view in class.
+- Write practice as gaps: put the answer in double braces, "She {{goes}} to school." Students
+  see a blank line; the board writes the answer key itself on a last page titled "Answers"
+  (set "answersTitle" to name it in the lesson's language). Matching and order exercises get
+  their keys there too. Do not write those answers yourself; only add a page with the same
+  title for answers to open questions, and the keys are put on top of it.
+
+### Language lessons
+- Use presentation, practice, production, and put the CEFR level in the title (for example
+  "ESL A2: At the airport").
+- Present new language in a "dialogue" (at most 6 lines per page), then practise it.
+- Use "matching" for vocabulary, "order" for word order, and gaps for grammar.
+- Show word stress in capitals (phoTOgraph) and sounds in IPA between slashes (/ˈfəʊtəɡrɑːf/).
+- Timelines are number lines with labels and a jump: "since 2023" from 2023 to now.
+
+### Mathematics lessons
+- Use "paper": "grid" for graphs, coordinates and geometry.
+- Go from a worked example, to practice together, to practice alone.
+- Write maths with Unicode: × ÷ − ² ³ ½ ¼ √ π ≤ ≥ ≠ °. Never * for multiplication.
+- Show fractions with "parts" bars (one bar per fraction, so they can be compared) and on a
+  number line with "points"; show adding and subtracting as number line "jumps".
+- Plot coordinates on "axes" with "points", and join them with "segments" for shapes.
+- In gaps for calculations, the answer is the result: "3 × 4 = {{12}}".
 
 ## The format
 
 JSON Schema: https://board.zoni.edu/lesson-format/v1.json (for tools and coding agents).
+Coding agents working in the Zoni Board repository can check a lesson file before handing it
+over: `npm run check:lesson -- lesson.json` (exit code 0: ready; 1: refused; 2: has notes).
 
 The top level is an object:
 
@@ -67,6 +86,9 @@ The top level is an object:
 - "version": always 1
 - "title": the lesson title, up to 100 characters (it becomes the board's name)
 - "pages": a list of 1 to 30 pages
+- "paper": optional, "blank" (default), "grid", "lined" or "dotted"
+- "answersTitle": optional, the title of the answers page, up to 100 characters (default
+  "Answers")
 
 Each page is an object:
 
@@ -74,6 +96,7 @@ Each page is an object:
 - "blocks": a list of up to 40 blocks, shown from top to bottom
 
 Every block has a "type" and the fields of that type. Fields marked optional can be left out.
+Gaps ({{answer}}) work in "text", "bullets" items, "table" cells and "dialogue" lines.
 
 ### text
 A paragraph of text.
@@ -94,6 +117,24 @@ A table of text. The first row is shown in bold as a header.
   Leave a cell "" for students to fill in.
 - "header": optional, false if the first row is not a header
 
+### dialogue
+A conversation in speech bubbles: the first speaker on the left, the second on the right.
+- "lines": 1 to 12 lines, each an object with:
+  - "speaker": the speaker's name, up to 30 characters
+  - "text": what they say, up to 300 characters
+
+### matching
+Two columns to match; the board shuffles the right one and writes the key.
+- "pairs": 2 to 12 pairs, each a list of two texts (up to 200 characters), for example
+  ["gate", "the door where you get on the plane"]
+
+### order
+Exercises to put in order; the board shuffles them and writes the key.
+- "items": 1 to 10 correct sentences, up to 300 characters each
+- "unit": optional, "words" (default: each sentence's words are scrambled; join words that
+  stay together with _, as in "every_day") or "lines" (the sentences are shuffled, for
+  putting a story in order)
+
 ### shapes
 A row of shapes, for example to compare or label things.
 - "items": 1 to 12 shapes, each an object with:
@@ -110,12 +151,33 @@ A number line with labelled ticks.
 - "step": optional, the distance between ticks; ("to" - "from") must be a whole number of
   steps, at most 20
 - "labels": optional, one label per tick (for example fractions), replacing the numbers
+- "points": optional, up to 12 marked points: {"at": number, "label": optional text,
+  "color": optional}
+- "jumps": optional, up to 10 arcs from one number to another: {"from": number, "to":
+  number, "label": optional text, for example "+3"}
+All points and jumps are between "from" and "to".
 
 ### axes
-Empty x/y axes for graphs or coordinates.
-- "size": optional, "small", "medium" (default) or "large"
+x/y axes for graphs or coordinates.
+- "x", "y": optional, the numbered range of each axis as two whole numbers that include 0,
+  from -10 to 10, for example [-5, 5] or [0, 8]. With a range, each unit is one grid square.
+- "points": optional, up to 12 points: {"x": number, "y": number, "label": optional text,
+  "color": optional}. Points without "x" and "y" ranges get ranges that hold them.
+- "segments": optional, up to 12 lines between points, named by their labels: ["A", "B"]
+- "size": optional, "small", "medium" (default) or "large", for axes without a range
 - "xLabel": optional, the horizontal axis name
 - "yLabel": optional, the vertical axis name
+
+### parts
+Fraction bars or arrays, with some parts shaded.
+- "shape": optional, "bar" (default) or "grid"
+- "items": 1 to 4 models, each an object with:
+  - "parts": for a bar, the number of equal parts, 1 to 24
+  - "rows", "columns": for a grid, 1 to 12 each
+  - "shaded": optional, how many parts are shaded (default 0)
+  - "label": optional text, for example "3/4"
+  - "color": optional, one of the colors below (default "blue")
+Bars are drawn one under another at the same length, so fractions can be compared.
 
 ### space
 An empty box for students to write or draw in.
@@ -137,43 +199,44 @@ An empty box for students to write or draw in.
       "title": "Fractions: halves and quarters",
       "blocks": [
         { "type": "text", "text": "By the end you can:", "bold": true },
-        { "type": "bullets", "items": ["say what a **fraction** is", "find 1/2 and 1/4 on a number line", "compare 1/2 and 1/4"] }
+        { "type": "bullets", "items": ["say what a **fraction** is", "find 1/2 and 1/4 on a number line", "compare 1/2 and 1/4"] },
+        { "type": "text", "text": "Warm-up: how would you share a pizza with a friend? 🍕" }
       ]
     },
     {
       "title": "What is a fraction?",
       "blocks": [
-        { "type": "text", "text": "A **fraction** is a part of a whole that is split into ==equal parts==. 🍕" },
-        { "type": "bullets", "items": ["1/2 means one of **two** equal parts", "1/4 means one of **four** equal parts"] },
-        { "type": "numberLine", "from": 0, "to": 1, "step": 0.25, "labels": ["0", "1/4", "1/2", "3/4", "1"] }
+        { "type": "text", "text": "A **fraction** is a part of a whole that is split into ==equal parts==." },
+        {
+          "type": "parts",
+          "items": [
+            { "parts": 1, "shaded": 1, "label": "1 whole", "color": "slate" },
+            { "parts": 2, "shaded": 1, "label": "1/2", "color": "green" },
+            { "parts": 4, "shaded": 1, "label": "1/4", "color": "amber" }
+          ]
+        }
       ]
     },
     {
-      "title": "Compare",
+      "title": "On a number line",
       "blocks": [
         {
-          "type": "shapes",
-          "items": [
-            { "shape": "rectangle", "label": "1 whole", "fill": "light", "color": "blue" },
-            { "shape": "rectangle", "label": "1/2", "size": "small", "fill": "light", "color": "green" },
-            { "shape": "rectangle", "label": "1/4", "size": "small", "fill": "light", "color": "amber" }
-          ]
+          "type": "numberLine",
+          "from": 0,
+          "to": 1,
+          "step": 0.25,
+          "labels": ["0", "1/4", "1/2", "3/4", "1"],
+          "points": [{ "at": 0.5, "label": "A", "color": "green" }, { "at": 0.25, "label": "B", "color": "amber" }]
         },
-        { "type": "text", "text": "Which is bigger: 1/2 or 1/4?", "size": "large", "bold": true }
+        { "type": "text", "text": "*A* is at 1/2 and *B* is at 1/4. Which is bigger?" }
       ]
     },
     {
       "title": "Practice",
       "blocks": [
-        { "type": "table", "rows": [["Fraction", "In words"], ["1/2", ""], ["1/4", ""], ["3/4", ""]] },
+        { "type": "bullets", "numbered": true, "items": ["1/2 is bigger than {{1/4}}.", "Two quarters make {{1/2}}.", "Four quarters make {{1 whole}}."] },
+        { "type": "table", "rows": [["Fraction", "In words"], ["1/2", "{{one half}}"], ["3/4", "{{three quarters}}"]] },
         { "type": "space", "label": "Draw a pizza and shade 3/4 of it.", "lines": 4 }
-      ]
-    },
-    {
-      "title": "Answers",
-      "blocks": [
-        { "type": "table", "rows": [["Fraction", "In words"], ["1/2", "one half"], ["1/4", "one quarter"], ["3/4", "three quarters"]] },
-        { "type": "text", "text": "1/2 is bigger than 1/4: the whole is split into fewer parts." }
       ]
     }
   ]
@@ -193,70 +256,84 @@ An empty box for students to write or draw in.
       "blocks": [
         { "type": "text", "text": "By the end you can:", "bold": true },
         { "type": "bullets", "items": ["talk about your day with the **present simple**", "add **-s** for he, she and it"] },
-        { "type": "text", "text": "Warm-up: what time do you wake up? ⏰" }
+        { "type": "text", "text": "Warm-up: what time do you wake up? ⏰" },
+        {
+          "type": "shapes",
+          "items": [
+            { "shape": "rectangle", "label": "🌅 wake up", "color": "amber", "fill": "light" },
+            { "shape": "arrow", "size": "small" },
+            { "shape": "rectangle", "label": "🍳 breakfast", "color": "amber", "fill": "light" },
+            { "shape": "arrow", "size": "small" },
+            { "shape": "rectangle", "label": "🚌 school", "color": "amber", "fill": "light" }
+          ]
+        }
       ]
     },
     {
-      "title": "How it works",
+      "title": "Listen and read",
       "blocks": [
         {
-          "type": "table",
-          "rows": [
-            ["I / you / we / they", "he / she / it"],
-            ["I ==wake== up at 7.", "She ==wakes== up at 7."],
-            ["They ==walk== to school.", "He ==walks== to school."]
+          "type": "dialogue",
+          "lines": [
+            { "speaker": "Ana", "text": "What time do you ==get up==?" },
+            { "speaker": "Ben", "text": "I ==get up== at 7. My sister ==gets up== at 6!" },
+            { "speaker": "Ana", "text": "Wow! What does she do so early?" },
+            { "speaker": "Ben", "text": "She ==runs== in the park. 🏃" }
           ]
         },
         { "type": "text", "text": "With **he, she, it** the verb ends in **-s**: *she plays*, *he goes*.", "color": "green" }
       ]
     },
     {
-      "title": "Your turn",
+      "title": "Words",
       "blocks": [
-        { "type": "bullets", "numbered": true, "items": ["My sister ___ (eat) breakfast at 8.", "We ___ (play) football on Fridays.", "Tom ___ (go) to bed at 9."] },
-        { "type": "space", "label": "Write three sentences about your morning.", "lines": 5 }
+        { "type": "matching", "pairs": [["wake up", "stop sleeping"], ["have breakfast", "eat in the morning"], ["go to bed", "start to sleep"], ["get dressed", "put on your clothes"]] },
+        { "type": "order", "items": ["She gets up at 6.", "We have breakfast at 8."] }
       ]
     },
     {
-      "title": "Answers",
+      "title": "Your turn",
       "blocks": [
-        { "type": "bullets", "numbered": true, "items": ["My sister **eats** breakfast at 8.", "We **play** football on Fridays.", "Tom **goes** to bed at 9."] }
+        { "type": "bullets", "numbered": true, "items": ["My sister {{eats}} (eat) breakfast at 8.", "We {{play}} (play) football on Fridays.", "Tom {{goes}} (go) to bed at 9."] },
+        { "type": "space", "label": "Write three sentences about your morning.", "lines": 5 }
       ]
     }
   ]
 }
 ```
 
-## Example 3: science
+## Example 3: coordinates
 
 ```json
 {
   "format": "zoni-lesson",
   "version": 1,
-  "title": "States of matter",
+  "title": "Maths: Shapes on a coordinate grid",
+  "paper": "grid",
   "pages": [
     {
-      "title": "Solid, liquid, gas",
+      "title": "Plotting points",
       "blocks": [
+        { "type": "text", "text": "A point is written as ==(x, y)==: first go **across**, then **up or down**." },
         {
-          "type": "shapes",
-          "items": [
-            { "shape": "rectangle", "label": "Solid", "color": "slate", "fill": "light" },
-            { "shape": "arrow", "label": "melting", "size": "small" },
-            { "shape": "ellipse", "label": "💧 Liquid", "color": "blue", "fill": "light" },
-            { "shape": "arrow", "label": "boiling", "size": "small" },
-            { "shape": "speechBubble", "label": "Gas", "color": "rose", "fill": "light" }
-          ]
-        },
-        { "type": "table", "rows": [["State", "Shape", "Example"], ["Solid", "Keeps its shape", "Ice"], ["Liquid", "Takes the shape of its container", "Water"], ["Gas", "Fills the whole space", "Steam"]] }
+          "type": "axes",
+          "x": [-5, 5],
+          "y": [-5, 5],
+          "points": [
+            { "x": 1, "y": 1, "label": "A" },
+            { "x": 4, "y": 1, "label": "B" },
+            { "x": 4, "y": 4, "label": "C" }
+          ],
+          "segments": [["A", "B"], ["B", "C"], ["C", "A"]]
+        }
       ]
     },
     {
-      "title": "Heating water",
+      "title": "Your turn",
       "blocks": [
-        { "type": "text", "text": "Plot the temperature of water as you heat it.", "align": "center" },
-        { "type": "axes", "xLabel": "time", "yLabel": "temperature" },
-        { "type": "space", "label": "What happens at ==100 °C==? 🌡️", "lines": 3 }
+        { "type": "bullets", "numbered": true, "items": ["Point A is at ({{1, 1}}).", "Point C is at ({{4, 4}}).", "The shape ABC is a {{triangle}}."] },
+        { "type": "axes", "x": [-5, 5], "y": [-5, 5], "xLabel": "x", "yLabel": "y" },
+        { "type": "space", "label": "Plot D(−3, 2) and E(−3, −2) and join them. How long is DE?", "lines": 2 }
       ]
     }
   ]
