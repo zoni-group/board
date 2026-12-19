@@ -35,6 +35,16 @@ describe('strokes kept while a page closes', () => {
     expect(takeUnsavedStrokes('board', 'page', saved)).toEqual([]);
   });
 
+  it('matches the saved history as loaded again, whatever order its keys come in', () => {
+    const drawn = pen('a');
+    keepUnsavedStrokes('board', 'page', [drawn, pen('b')], 1);
+    // Loading builds each command afresh: same values, keys in another order.
+    const { type, size, inkRaw, points, tool, id, z } = drawn;
+    const loaded = { type, size, inkRaw, points, tool, id, z };
+    expect(JSON.stringify(loaded)).not.toBe(JSON.stringify(drawn));
+    expect(takeUnsavedStrokes('board', 'page', [loaded])).toEqual([pen('b')]);
+  });
+
   it('keeps them for one board only, and drops them for another page', () => {
     keepUnsavedStrokes('board', 'page', [pen('a')], 0);
     expect(takeUnsavedStrokes('other', 'page', [])).toEqual([]);

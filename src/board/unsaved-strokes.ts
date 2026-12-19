@@ -1,4 +1,4 @@
-import { normalizeCommands } from './model.ts';
+import { normalizeCommand, normalizeCommands } from './model.ts';
 import type { BoardCommand } from './model.ts';
 import { loadJson, removeStoredValue, saveJson } from '../shared/storage.ts';
 
@@ -17,8 +17,14 @@ export interface UnsavedStrokes {
 }
 
 const keyOf = (boardId: string) => `vatio_board_unsaved_strokes:${boardId}`;
-const lastOf = (history: readonly BoardCommand[], base: number) =>
-  JSON.stringify(history[base - 1] ?? null);
+/**
+ * The last saved command, in the form it has once stored and loaded again: loading builds each
+ * command afresh, so its keys can come in another order than in the drawing that saved it.
+ */
+const lastOf = (history: readonly BoardCommand[], base: number) => {
+  const command = history[base - 1];
+  return JSON.stringify(command ? normalizeCommand(command) : null);
+};
 
 /** Keeps the strokes after `base` in `history`. Only pen and eraser strokes are kept. */
 export function keepUnsavedStrokes(

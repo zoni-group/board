@@ -393,17 +393,27 @@ test('a finished pen stroke looks the same as after a full redraw', async ({ pag
   expect(await commands(page)).toHaveLength(3);
 });
 
-test('a stroke survives a reload right after it is drawn', async ({ page }) => {
+test('strokes survive a reload right after they are drawn', async ({ page }) => {
+  const boards = page.locator('#boards');
+  const reload = async () => {
+    await page.reload();
+    await expect(boards).toBeEnabled();
+  };
   await selectPen(page);
   await drag(page, { x: 60, y: 100 }, { x: 200, y: 140 });
+  // A save lands first, then one more stroke waits for a pause when the page reloads.
+  await expect(boards).not.toHaveAttribute('data-saving', '');
   await page.locator('#pad').click({ position: { x: 120, y: 220 } });
-  // No pause: the page closes while the strokes still wait to be saved.
-  await page.reload();
-  await expect(page.locator('#boards')).toBeEnabled();
+  await reload();
   await expect(page.locator('#undo')).toBeEnabled();
   expect(await commands(page)).toHaveLength(2);
-  // Restored once only: another reload keeps the same two strokes.
-  await page.reload();
-  await expect(page.locator('#boards')).toBeEnabled();
-  expect(await commands(page)).toHaveLength(2);
+  // Nothing saved since the page opened: both new strokes wait.
+  await selectPen(page);
+  await page.locator('#pad').click({ position: { x: 160, y: 260 } });
+  await page.locator('#pad').click({ position: { x: 200, y: 300 } });
+  await reload();
+  expect(await commands(page)).toHaveLength(4);
+  // Added back once only.
+  await reload();
+  expect(await commands(page)).toHaveLength(4);
 });
