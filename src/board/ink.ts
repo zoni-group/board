@@ -23,6 +23,22 @@ export function inkBounds(object: InkObject): BoardBounds {
   return { ...bounds, x: bounds.x + object.offset.x, y: bounds.y + object.offset.y };
 }
 
+/** A pen stroke as it shows before any later eraser or move touches it. */
+export function inkObject(stroke: PenStrokeCommand): InkObject {
+  return {
+    id: stroke.id,
+    stroke,
+    offset: { x: 0, y: 0 },
+    erasures: (stroke.erasures ?? []).map((mask) => ({
+      type: 'stroke',
+      tool: 'eraser',
+      size: mask.size,
+      inkRaw: '#000000',
+      points: mask.points,
+    })),
+  };
+}
+
 export function resolveInk(commands: readonly BoardCommand[]): InkObject[] {
   const objects = new Map<string, InkObject>();
   for (const command of expandCommands(commands)) {
@@ -32,18 +48,7 @@ export function resolveInk(commands: readonly BoardCommand[]): InkObject[] {
         break;
       case 'stroke':
         if (command.tool === 'pen') {
-          objects.set(command.id, {
-            id: command.id,
-            stroke: command,
-            offset: { x: 0, y: 0 },
-            erasures: (command.erasures ?? []).map((mask) => ({
-              type: 'stroke',
-              tool: 'eraser',
-              size: mask.size,
-              inkRaw: '#000000',
-              points: mask.points,
-            })),
-          });
+          objects.set(command.id, inkObject(command));
         } else {
           const erasedBounds = strokeBounds(command);
           for (const [id, object] of objects) {
@@ -299,13 +304,14 @@ export function pressureWidth(size: number, pressure: number): number {
 const midpoint = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 
 /**
- * One piece of a pressure stroke, with the same curve as the single-path drawing: piece
- * `index` (1 … points.length - 1) ends halfway to point `index`; piece `points.length` is the
- * straight tail to the last point. Round caps join the pieces into one line.
+ * One piece of a pen stroke, with the same curve as the single-path drawing: piece `index`
+ * (1 … points.length - 1) ends halfway to point `index`; piece `points.length` is the straight
+ * tail to the last point. Round caps join the pieces into one line. A stroke being written
+ * draws only its newest piece, so each pen move costs the same however long the stroke is.
  */
 export function drawStrokeSegment(
   ctx: CanvasRenderingContext2D,
-  stroke: PenStrokeCommand & { pressure: number[] },
+  stroke: PenStrokeCommand,
   index: number,
   ink: InkColor
 ): void {
@@ -315,7 +321,7 @@ export function drawStrokeSegment(
   const from = index === 1 ? points[0] : midpoint(points[index - 2], control);
   ctx.save();
   applyStrokeStyle(ctx, stroke, ink);
-  ctx.lineWidth = pressureWidth(stroke.size, pressure[index - 1] ?? 0.5);
+  if (pressure) ctx.lineWidth = pressureWidth(stroke.size, pressure[index - 1] ?? 0.5);
   ctx.beginPath();
   ctx.moveTo(from.x, from.y);
   if (index === points.length) ctx.lineTo(control.x, control.y);

@@ -47,13 +47,16 @@ import { createTypePicker, isKind } from './type-picker.ts';
 import { createLaser } from './laser.ts';
 import { registerOfflineSupport } from './offline.ts';
 import {
-  applyStrokeStyle,
+  appendInk,
   createBoardScene,
   createDrawingCanvas,
+  renderObjects,
   renderScene,
   drawStroke,
   drawStrokeSegment,
 } from './scene-renderer.ts';
+import type { ScenePaintOptions } from './scene-renderer.ts';
+import { forgetUnsavedStrokes, keepUnsavedStrokes, takeUnsavedStrokes } from './unsaved-strokes.ts';
 import type { BoardScene } from './scene-renderer.ts';
 import { canReorder, reorderCommands, stackBounds, stampZ } from './stacking.ts';
 import type { OrderAction } from './stacking.ts';
@@ -430,6 +433,16 @@ for (const [id, icon] of [
   let viewportTimer: number | undefined;
   let viewportDirty = false;
   let redrawFrame: number | null = null;
+  // Pen strokes are saved once the writer pauses, never while the pen is down: saving copies
+  // the whole board, and doing that after every stroke made fast writing lag.
+  const STROKE_SAVE_DELAY = 600;
+  let strokeSaveTimer = 0;
+  let strokeSaveHeld = false;
+  let savesRunning = 0;
+  // How many commands the open page had at the last save; strokes after that wait for a pause.
+  let persistedLength = 0;
+  // The history length up to which waiting strokes were kept in localStorage, if they were.
+  let keptLength: number | null = null;
   let scene: BoardScene | null = null;
   let sceneLength = -1;
   let sceneLast: BoardCommand | undefined;
@@ -813,10 +826,85 @@ for (const [id, icon] of [
     const code = error instanceof Error ? error.message : '';
     setStatus(t(code === 'boardConflict' || code === 'boardDeleted' ? code : 'boardSaveFailed'));
   }
+  /**
+   * The open page's history to save. Commands are never changed once in the history, so the
+   * lists are copied without copying the commands.
+   */
+  function drawingState(): BoardSnapshot {
+    return { commands: commandHistory.slice(), redoCommands: redoHistory.slice() };
+  }
+  /** `#boards[data-saving]` while drawing is waiting to be saved or being saved. */
+  function syncSaving() {
+    boardsBtn.toggleAttribute(
+      'data-saving',
+      Boolean(strokeSaveTimer) || strokeSaveHeld || savesRunning > 0
+    );
+  }
+  /** Saves the board now. This includes pen strokes still waiting for a pause. */
   function queueBoardPersistence() {
-    if (!boardSession) return Promise.resolve(false);
-    boardSession.update({ ...createBoardDrawingSnapshot(), viewport, ...pagesState() });
-    return boardSession.save();
+    window.clearTimeout(strokeSaveTimer);
+    strokeSaveTimer = 0;
+    strokeSaveHeld = false;
+    if (!boardSession) {
+      syncSaving();
+      return Promise.resolve(false);
+    }
+    const session = boardSession,
+      length = commandHistory.length;
+    persistedLength = length;
+    session.update({ ...drawingState(), viewport, ...pagesState() });
+    savesRunning++;
+    syncSaving();
+    return session
+      .save()
+      .then((ok) => {
+        // Strokes kept for a page that closed are now stored, so they must not come back.
+        if (ok && keptLength !== null && length >= keptLength && session === boardSession) {
+          forgetUnsavedStrokes(session.record.id);
+          keptLength = null;
+        }
+        return ok;
+      })
+      .finally(() => {
+        savesRunning--;
+        syncSaving();
+      });
+  }
+  /** Saves pen and eraser strokes once the writer pauses. */
+  function queueStrokePersistence() {
+    window.clearTimeout(strokeSaveTimer);
+    strokeSaveHeld = false;
+    strokeSaveTimer = boardSession
+      ? window.setTimeout(() => void queueBoardPersistence(), STROKE_SAVE_DELAY)
+      : 0;
+    syncSaving();
+  }
+  /** A new stroke starts: the waiting save waits for it to end. */
+  function holdStrokeSave() {
+    if (!strokeSaveTimer) return;
+    window.clearTimeout(strokeSaveTimer);
+    strokeSaveTimer = 0;
+    strokeSaveHeld = true;
+  }
+  /** Saves strokes still waiting for a pause, as when the tab is hidden or closed. */
+  function flushStrokeSave() {
+    if (strokeSaveTimer || strokeSaveHeld) void queueBoardPersistence();
+  }
+  /**
+   * The page is hidden or closing: a save started now may never finish, so the waiting strokes
+   * are also kept in localStorage, which is written at once. The next open adds them back.
+   */
+  function keepWaitingStrokes() {
+    if (!(strokeSaveTimer || strokeSaveHeld) || !boardSession) return;
+    if (
+      keepUnsavedStrokes(
+        boardSession.record.id,
+        pages[pageIndex].id,
+        commandHistory,
+        persistedLength
+      )
+    )
+      keptLength = commandHistory.length;
   }
   function resetScene() {
     scene = null;
@@ -827,6 +915,7 @@ for (const [id, icon] of [
     commandHistory.splice(0, commandHistory.length, ...page.commands.map(cloneCommand));
     redoHistory.splice(0, redoHistory.length, ...page.redoCommands.map(cloneCommand));
     viewport = page.viewport ? structuredClone(page.viewport) : initialViewport(boardSize());
+    persistedLength = commandHistory.length;
     resetScene();
   }
   /** Leaves the open page: finishes the active tool and keeps its drawing, history and view. */
@@ -1199,6 +1288,8 @@ for (const [id, icon] of [
     window.clearTimeout(viewportTimer);
     viewportDirty = false;
     navigation.cancel();
+    // Strokes waiting for a pause belong to the board being left.
+    flushStrokeSave();
     contentTool.cancel();
     contentTool.closePicker();
     textTool.reset();
@@ -1210,13 +1301,22 @@ for (const [id, icon] of [
     pages = structuredClone(board.pages);
     pageIndex = board.pageIndex;
     loadPage(board);
+    keptLength = null;
+    // Strokes drawn just before the page last closed, if their save didn't finish.
+    const unsaved = takeUnsavedStrokes(board.id, pages[pageIndex].id, commandHistory);
+    if (unsaved.length) {
+      commandHistory.push(...unsaved);
+      // Drawing them dropped the redo history, as it does for any new stroke.
+      redoHistory.length = 0;
+      resetScene();
+    }
     boardBackground = { ...board.background };
     canvasFrame?.style.setProperty('--board-canvas-bg', currentCanvasBg());
     renderSwatches();
     applyInk();
     assets.clear();
     tool = editable() ? 'pen' : 'hand';
-    if (!board.viewport) await queueBoardPersistence();
+    if (!board.viewport || unsaved.length) await queueBoardPersistence();
     boardReady = true;
     textBtn.disabled = shapesBtn.disabled = selectBtn.disabled = boardsBtn.disabled = false;
     syncHistoryButtons();
@@ -1355,9 +1455,6 @@ for (const [id, icon] of [
     }
     return ink;
   }
-  function applyCommandStyle(target: CanvasRenderingContext2D, command: StrokeCommand) {
-    applyStrokeStyle(target, command, renderedInk);
-  }
   function prepareHistorySurface() {
     historyCanvas.width = canvas.width;
     historyCanvas.height = canvas.height;
@@ -1394,12 +1491,52 @@ for (const [id, icon] of [
     }
     historyCtx.restore();
     if (!viewport) return;
-    renderScene(historyCtx, getScene(), viewport, boardSize(), canvasDpr, {
+    renderScene(historyCtx, getScene(), viewport, boardSize(), canvasDpr, paintOptions());
+  }
+  function paintOptions(): ScenePaintOptions {
+    return {
       ink: renderedInk,
       media: { image: assets.image, background: renderBackground, ink: renderedInk },
       display: displayObject,
       eraser: currentStroke?.tool === 'eraser' ? currentStroke : null,
-    });
+    };
+  }
+  /**
+   * After a pen stroke is added to the history: adds it to the scene and paints just that
+   * stroke over the painted surface, instead of rebuilding and repainting the whole board.
+   * A new pen stroke is on top of the stack, so the result is the same. False when the
+   * surface isn't up to date, and the caller redraws everything.
+   */
+  function paintAddedStroke(): boolean {
+    const added = commandHistory.at(-1);
+    if (
+      !viewport ||
+      !scene ||
+      redrawFrame !== null ||
+      added?.type !== 'stroke' ||
+      added.tool !== 'pen' ||
+      sceneLength !== commandHistory.length - 1 ||
+      sceneLast !== commandHistory.at(-2)
+    )
+      return false;
+    const next = appendInk(scene, added);
+    if (!next) return false;
+    scene = next;
+    sceneLength = commandHistory.length;
+    sceneLast = added;
+    renderObjects(
+      historyCtx,
+      [{ kind: 'stroke', value: next.strokes[next.strokes.length - 1] }],
+      viewport,
+      boardSize(),
+      canvasDpr,
+      paintOptions()
+    );
+    copyHistorySurfaceToVisible();
+    shapeTool.paintLayer();
+    selection.paint();
+    laser.paint();
+    return true;
   }
   /** Shows the painted surface; the pen stroke being written is drawn on top of it. */
   function copyHistorySurfaceToVisible() {
@@ -1606,9 +1743,17 @@ for (const [id, icon] of [
     syncViewportControls();
   }
 
-  function pos(ev: PointerEvent): Point {
-    const r = canvas.getBoundingClientRect();
+  function pos(ev: PointerEvent, r = canvas.getBoundingClientRect()): Point {
     return screenToWorld({ x: ev.clientX - r.left, y: ev.clientY - r.top }, viewport!, boardSize());
+  }
+  /**
+   * Every position the pointer reported since the last event. Browsers send one pointermove
+   * per frame and keep a pen's other samples in the coalesced list; without them, fast writing
+   * turns into straight lines. Safari and older browsers give the event alone.
+   */
+  function samplesOf(ev: PointerEvent): PointerEvent[] {
+    const samples = typeof ev.getCoalescedEvents === 'function' ? ev.getCoalescedEvents() : [];
+    return samples.length ? samples : [ev];
   }
 
   /**
@@ -1638,6 +1783,7 @@ for (const [id, icon] of [
     if (redrawFrame !== null) redrawCanvas();
     drawing = true;
     activePointerId = ev.pointerId;
+    holdStrokeSave();
     setDrawingSelectionLock(true);
     last = pos(ev);
     if (tool === 'pen' && penKind === 'laser') {
@@ -1673,13 +1819,7 @@ for (const [id, icon] of [
       redrawCanvas();
       return;
     }
-    if (currentStroke.pen === 'highlighter') {
-      drawStroke(ctx, currentStroke, renderedInk);
-      return;
-    }
-    applyCommandStyle(ctx, currentStroke);
-    ctx.beginPath();
-    ctx.moveTo(last.x, last.y);
+    if (currentStroke.pen === 'highlighter') drawStroke(ctx, currentStroke, renderedInk);
   }
 
   function move(ev: PointerEvent) {
@@ -1692,59 +1832,49 @@ for (const [id, icon] of [
       return;
     }
     if (activePointerId !== null && ev.pointerId !== activePointerId) return;
+    const rect = canvas.getBoundingClientRect();
     if (drawing && laserDrawing) {
-      laser.move(pos(ev));
+      laser.move(pos(ev, rect));
       return;
     }
     if (!drawing || !currentStroke || !last) return;
-    const p = pos(ev);
-    currentStroke.points.push(clonePoint(p));
-    if (currentStroke.tool === 'pen' && currentStroke.pressure) {
-      const pressure = currentStroke.pressure;
-      pressure.push(
-        stylusPressure(ev, pressure[pressure.length - 1]) ?? pressure[pressure.length - 1]
-      );
-      drawStrokeSegment(
-        ctx,
-        currentStroke as typeof currentStroke & { pressure: number[] },
-        currentStroke.points.length - 1,
-        renderedInk
-      );
+    const stroke = currentStroke;
+    for (const sample of samplesOf(ev)) {
+      const p = pos(sample, rect);
+      stroke.points.push(clonePoint(p));
+      if (stroke.tool === 'eraser') {
+        stroke.erasedTextIds = [
+          ...new Set([
+            ...(stroke.erasedTextIds ?? []),
+            ...textTool.erase(last, p, stroke.size / 2),
+          ]),
+        ];
+        stroke.erasedShapeIds = [
+          ...new Set([
+            ...(stroke.erasedShapeIds ?? []),
+            ...shapeTool.erase(last, p, stroke.size / 2),
+          ]),
+        ];
+      } else {
+        if (stroke.pressure) {
+          const pressure = stroke.pressure;
+          pressure.push(
+            stylusPressure(sample, pressure[pressure.length - 1]) ?? pressure[pressure.length - 1]
+          );
+        }
+        // Only the newest piece: the stroke so far is already on screen.
+        if (stroke.pen !== 'highlighter')
+          drawStrokeSegment(ctx, stroke, stroke.points.length - 1, renderedInk);
+      }
       last = p;
-      return;
     }
-    if (currentStroke.tool === 'eraser') {
-      currentStroke.erasedTextIds = [
-        ...new Set([
-          ...(currentStroke.erasedTextIds ?? []),
-          ...textTool.erase(last, p, currentStroke.size / 2),
-        ]),
-      ];
-      currentStroke.erasedShapeIds = [
-        ...new Set([
-          ...(currentStroke.erasedShapeIds ?? []),
-          ...shapeTool.erase(last, p, currentStroke.size / 2),
-        ]),
-      ];
-      // The eraser path masks the ink it crosses; repaint once per frame.
-      scheduleRedraw();
-      last = p;
-      return;
-    }
-    if (currentStroke.pen === 'highlighter') {
+    // The eraser path masks the ink it crosses; repaint once per frame.
+    if (stroke.tool === 'eraser') scheduleRedraw();
+    else if (stroke.pen === 'highlighter') {
       // Repaint the whole stroke: re-stroking a growing path would darken a see-through line.
       copyHistorySurfaceToVisible();
-      drawStroke(ctx, currentStroke, renderedInk);
-      last = p;
-      return;
+      drawStroke(ctx, stroke, renderedInk);
     }
-    applyCommandStyle(ctx, currentStroke);
-
-    const mx = (last.x + p.x) / 2;
-    const my = (last.y + p.y) / 2;
-    ctx.quadraticCurveTo(last.x, last.y, mx, my);
-    ctx.stroke();
-    last = p;
   }
 
   function finishStroke({
@@ -1762,19 +1892,19 @@ for (const [id, icon] of [
       laserDrawing = false;
       if (commit) laser.end();
       else laser.cancel();
+      if (strokeSaveHeld) queueStrokePersistence();
       return true;
     }
 
     if (currentStroke) {
-      if (commit) {
-        pushHistoryCommand(currentStroke);
-        queueBoardPersistence();
-      }
+      if (commit) pushHistoryCommand(currentStroke);
       currentStroke = null;
       textTool.clearErasePreview();
       shapeTool.clearErasePreview();
-      redrawCanvas();
+      if (!commit || !paintAddedStroke()) redrawCanvas();
+      if (commit) queueStrokePersistence();
     }
+    if (strokeSaveHeld) queueStrokePersistence();
     return true;
   }
 
@@ -2245,9 +2375,16 @@ for (const [id, icon] of [
   }
 
   const screenLayout = observeScreenLayout(app, resize);
-  window.addEventListener('pagehide', persistViewport);
+  window.addEventListener('pagehide', () => {
+    keepWaitingStrokes();
+    flushStrokeSave();
+    persistViewport();
+  });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) persistViewport();
+    if (!document.hidden) return;
+    keepWaitingStrokes();
+    flushStrokeSave();
+    persistViewport();
   });
   document.addEventListener('i18n:change', syncViewportControls);
   document.addEventListener('keydown', (event) => {

@@ -111,6 +111,21 @@ describe('board gesture routing', () => {
     app.pointer('pointerup', 3);
     expect(app.options.end).not.toHaveBeenCalled();
   });
+  it('keeps a pen stroke the browser cancels, but drops a cancelled finger stroke', () => {
+    const app = setup();
+    app.pointer('pointerdown', 1, 50, 100, 'pen');
+    app.pointer('pointermove', 1, 70, 100, 'pen');
+    app.pointer('pointercancel', 1, 70, 100, 'pen');
+    expect(app.options.end).toHaveBeenCalledTimes(1);
+    expect(app.options.cancelStroke).not.toHaveBeenCalled();
+    expect(app.navigation.isBusy()).toBe(false);
+
+    app.pointer('pointerdown', 2);
+    app.pointer('pointermove', 2, 70);
+    app.pointer('pointercancel', 2, 70);
+    expect(app.options.end).toHaveBeenCalledTimes(1);
+    expect(app.options.cancelStroke).toHaveBeenCalledTimes(1);
+  });
   it('pans with Hand, normalizes wheel deltas, and keeps wheel zoom anchored', () => {
     const app = setup('hand');
     app.pointer('pointerdown', 1, 50, 100, 'mouse');

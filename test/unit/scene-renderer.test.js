@@ -1,6 +1,10 @@
 import { renderInk, resolveInk, inkBounds } from '../../src/board/ink.ts';
 import { describe, expect, it, vi } from 'vitest';
-import { createBoardScene, createDrawingCanvas } from '../../src/board/scene-renderer.ts';
+import {
+  appendInk,
+  createBoardScene,
+  createDrawingCanvas,
+} from '../../src/board/scene-renderer.ts';
 import { textObject } from '../helpers/text-fixture.js';
 import { initialViewport } from '../../src/board/viewport.ts';
 
@@ -33,6 +37,20 @@ describe('shared scene rendering', () => {
     expect(
       createBoardScene([...commands, { type: 'text-delete', ids: ['text-1'] }], ctx).text
     ).toEqual([]);
+  });
+  it('adds a new pen stroke to a scene as a rebuild would, and refuses a known one', () => {
+    const ctx = document.createElement('canvas').getContext('2d');
+    const commands = [stroke(10), stroke(60, 'eraser'), { type: 'text-set', object: textObject() }];
+    const added = {
+      ...stroke(400),
+      points: [
+        { x: 400, y: 50 },
+        { x: 480, y: 90 },
+      ],
+    };
+    const scene = appendInk(createBoardScene(commands, ctx), added);
+    expect(scene).toEqual(createBoardScene([...commands, added], ctx));
+    expect(appendInk(scene, added)).toBeNull();
   });
   it('culls thousands of offscreen strokes without enlarging the canvas', () => {
     const canvas = document.createElement('canvas');

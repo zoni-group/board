@@ -161,7 +161,10 @@ export function createBoardNavigation(options: NavigationOptions) {
     if (!pointers.has(event.pointerId)) return;
     event.preventDefault();
     if (gesture.kind === 'drawing' && gesture.id === event.pointerId) {
-      if (cancelled) options.cancelStroke();
+      // A browser can cancel a pen mid-stroke (palm rejection, a system gesture): keep the ink
+      // the writer already saw. Cancelled finger and mouse strokes are still dropped.
+      if (cancelled && !(gesture.type === 'pen' && event.type === 'pointercancel'))
+        options.cancelStroke();
       else options.end(event);
     } else if (
       gesture.kind === 'text-tap' &&

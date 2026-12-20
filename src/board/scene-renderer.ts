@@ -1,4 +1,4 @@
-import { drawInk, resolveInk, inkBounds } from './ink.ts';
+import { drawInk, inkBounds, inkObject, resolveInk } from './ink.ts';
 import type { InkObject } from './ink.ts';
 export { drawStroke, drawStrokeSegment, applyStrokeStyle, strokeBounds } from './ink.ts';
 import type {
@@ -7,6 +7,7 @@ import type {
   ShapeObject,
   ContentObject,
   EraserStrokeCommand,
+  PenStrokeCommand,
 } from './model.ts';
 import { resolveContent, contentBounds, drawContent } from './content.ts';
 import type { ContentPaintOptions } from './content.ts';
@@ -51,6 +52,20 @@ export function createBoardScene(
   return { strokes, text, shapes, content, bounds };
 }
 
+/**
+ * The scene with one new pen stroke on top, as `createBoardScene` would build it with that
+ * stroke added. Null when the stroke isn't new, so the caller rebuilds the scene instead.
+ */
+export function appendInk(scene: BoardScene, stroke: PenStrokeCommand): BoardScene | null {
+  if (scene.strokes.some((object) => object.id === stroke.id)) return null;
+  const ink = inkObject(stroke);
+  return {
+    ...scene,
+    strokes: [...scene.strokes, ink],
+    bounds: unionBounds(scene.bounds, inkBounds(ink)),
+  };
+}
+
 export interface ScenePaintOptions {
   ink: InkColor;
   media: ContentPaintOptions;
@@ -72,6 +87,21 @@ export function renderScene(
   dpr: number,
   options: ScenePaintOptions
 ) {
+  renderObjects(ctx, stackOrder(scene), view, size, dpr, options);
+}
+
+/**
+ * Draws the given objects, in the order given, as `renderScene` draws them. A new object on top
+ * of the stack can be painted over an already painted scene this way.
+ */
+export function renderObjects(
+  ctx: CanvasRenderingContext2D,
+  objects: Iterable<StackObject>,
+  view: BoardViewport,
+  size: BoardSize,
+  dpr: number,
+  options: ScenePaintOptions
+) {
   ctx.save();
   applyViewport(ctx, view, size, dpr);
   ctx.globalCompositeOperation = 'source-over';
@@ -79,7 +109,7 @@ export function renderScene(
   const visible = visibleBounds(view, size);
   const eraser = options.eraser ?? null,
     erasing = eraser ? strokeBounds(eraser) : null;
-  for (const stacked of stackOrder(scene)) {
+  for (const stacked of objects) {
     const object = options.display ? options.display(stacked) : stacked;
     if (!object || !boundsIntersect(stackBounds(ctx, object), visible)) continue;
     switch (object.kind) {

@@ -748,23 +748,38 @@ export async function importBoardRecords(
   });
 }
 
+/**
+ * Whether two lists hold the same items. Board commands and pages are never changed in place
+ * (an edit is a new command, a changed page a new page object), so checking identity is
+ * enough, and costs nothing next to serializing a whole board. Lists of equal length whose
+ * items differ by identity are compared by content, so loading a board and saving it unchanged
+ * still writes nothing.
+ */
+function sameItems(a: readonly unknown[] | undefined, b: readonly unknown[] | undefined) {
+  if (a === b) return true;
+  if (!a || !b || a.length !== b.length) return false;
+  return a.every((item, index) => item === b[index]) || JSON.stringify(a) === JSON.stringify(b);
+}
+/** The page list to compare: the open page is already in the flat fields, so only its id. */
+const otherPages = (state: BoardState) =>
+  state.pages?.map((page, index) => (index === state.pageIndex ? page.id : page));
+function sameState(a: BoardState, b: BoardState) {
+  return (
+    sameItems(a.commands, b.commands) &&
+    sameItems(a.redoCommands, b.redoCommands) &&
+    JSON.stringify([a.viewport, a.draft, a.pageIndex]) ===
+      JSON.stringify([b.viewport, b.draft, b.pageIndex]) &&
+    sameItems(otherPages(a), otherPages(b))
+  );
+}
+
 /** One coalescing queue belongs to one board, including all callbacks that outlive its view. */
 export function createBoardSession(initial: BoardDocument, onError: (error: unknown) => void) {
   let record = structuredClone(initial),
     pending: BoardState | null = null,
     running: Promise<boolean> | null = null;
   let waiters: ((ok: boolean) => void)[] = [];
-  const stateKey = (state: BoardState) =>
-    JSON.stringify([
-      state.commands,
-      state.redoCommands,
-      state.viewport,
-      state.draft,
-      state.pageIndex,
-      // The open page is already in the flat fields.
-      state.pages?.map((page, index) => (index === state.pageIndex ? page.id : page)),
-    ]);
-  let savedKey = stateKey(initial);
+  let saved: BoardState = record;
   const session = {
     get record() {
       return record;
@@ -773,8 +788,14 @@ export function createBoardSession(initial: BoardDocument, onError: (error: unkn
       record = { ...record, ...state };
     },
     save(): Promise<boolean> {
-      if (!running && stateKey(record) === savedKey) return Promise.resolve(true);
-      pending = structuredClone(record);
+      if (!running && sameState(record, saved)) return Promise.resolve(true);
+      // A shallow copy: the lists in it are never changed in place, and IndexedDB copies the
+      // state when it stores it. Only the small view and draft objects are copied here.
+      pending = {
+        ...record,
+        viewport: structuredClone(record.viewport),
+        draft: structuredClone(record.draft),
+      };
       const result = new Promise<boolean>((resolve) => waiters.push(resolve));
       if (!running)
         running = Promise.resolve().then(async () => {
@@ -785,19 +806,18 @@ export function createBoardSession(initial: BoardDocument, onError: (error: unkn
             pending = null;
             waiters = [];
             try {
-              const key = stateKey(state);
-              if (key === savedKey) {
+              if (sameState(state, saved)) {
                 resolvers.forEach((resolve) => resolve(true));
                 continue;
               }
-              const saved = await saveBoardDrawing(record.id, state, record.revision);
-              savedKey = key;
+              const stored = await saveBoardDrawing(record.id, state, record.revision);
+              saved = state;
               record = {
                 ...record,
-                version: saved.version,
-                name: saved.name,
-                revision: saved.revision,
-                updatedAtMs: saved.updatedAtMs,
+                version: stored.version,
+                name: stored.name,
+                revision: stored.revision,
+                updatedAtMs: stored.updatedAtMs,
               };
               resolvers.forEach((resolve) => resolve(true));
             } catch (error) {
