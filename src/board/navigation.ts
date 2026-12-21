@@ -25,6 +25,12 @@ type Gesture =
   | { kind: 'pan'; id: number; last: Point }
   | { kind: 'pinch'; ids: [number, number]; distance: number; anchor: Point; zoom: number };
 
+/**
+ * Tools whose Apple Pencil touches are kept from iPadOS Scribble. The text and select tools are
+ * left out: cancelling a touch also cancels the double-tap that opens text for editing.
+ */
+const SCRIBBLE_GUARDED = new Set<BoardTool>(['pen', 'eraser', 'shapes']);
+
 function midpoint(a: Point, b: Point): Point {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 }
@@ -181,6 +187,17 @@ export function createBoardNavigation(options: NavigationOptions) {
     release(event.pointerId);
     syncCursor();
   }
+  // iPadOS Scribble reads quick Apple Pencil strokes as handwriting and takes them before the
+  // page sees any pointer event, so every other fast stroke went missing. Cancelling the Pencil's
+  // touch keeps it on the board; Pointer Events still deliver the stroke.
+  function guardPencilTouch(event: TouchEvent) {
+    if (!event.cancelable || !SCRIBBLE_GUARDED.has(options.tool())) return;
+    // Safari reports `touchType` on each touch; the DOM types only list it on TouchInit.
+    const touches = [...event.changedTouches] as (Touch & { touchType?: string })[];
+    if (touches.some((touch) => touch.touchType === 'stylus')) event.preventDefault();
+  }
+  canvas.addEventListener('touchstart', guardPencilTouch, { passive: false });
+  canvas.addEventListener('touchmove', guardPencilTouch, { passive: false });
   canvas.addEventListener('pointerdown', pointerDown);
   canvas.addEventListener('pointermove', pointerMove);
   canvas.addEventListener('pointerup', (event) => pointerEnd(event, false));

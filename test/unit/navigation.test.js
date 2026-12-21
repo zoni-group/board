@@ -168,3 +168,34 @@ describe('board gesture routing', () => {
     expect(app.options.change).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('Apple Pencil Scribble guard', () => {
+  function touch(app, name, touchType, cancelable = true) {
+    const event = new Event(name, { bubbles: true, cancelable });
+    Object.defineProperty(event, 'changedTouches', { value: [{ touchType }] });
+    app.canvas.dispatchEvent(event);
+    return event.defaultPrevented;
+  }
+
+  it('keeps Pencil touches from Scribble while drawing, so quick strokes reach the board', () => {
+    const app = setup('pen');
+    expect(touch(app, 'touchstart', 'stylus')).toBe(true);
+    expect(touch(app, 'touchmove', 'stylus')).toBe(true);
+  });
+  it('leaves finger touches alone', () => {
+    const app = setup('pen');
+    expect(touch(app, 'touchstart', 'direct')).toBe(false);
+    expect(touch(app, 'touchmove', 'direct')).toBe(false);
+  });
+  it('guards the eraser and shapes too', () => {
+    expect(touch(setup('eraser'), 'touchstart', 'stylus')).toBe(true);
+    expect(touch(setup('shapes'), 'touchstart', 'stylus')).toBe(true);
+  });
+  it('keeps double-tap text editing with the text and select tools', () => {
+    expect(touch(setup('text'), 'touchstart', 'stylus')).toBe(false);
+    expect(touch(setup('select'), 'touchstart', 'stylus')).toBe(false);
+  });
+  it('ignores a touch the browser no longer lets the page cancel', () => {
+    expect(touch(setup('pen'), 'touchstart', 'stylus', false)).toBe(false);
+  });
+});
