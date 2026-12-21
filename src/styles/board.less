@@ -1111,7 +1111,6 @@ html.has-iro .color-popup-card{
   gap:4px;
   width:260px;
   overscroll-behavior:contain;
-  touch-action:pan-y;
 }
 .shape-picker button {
   display:flex;
@@ -1216,7 +1215,7 @@ html.has-iro .color-popup-card{
   color:var(--btn-fg); box-shadow:var(--shadow); overflow:hidden; touch-action:auto;
 }
 .board-content-panel h2 { font-size:15px; margin:0; padding:10px 12px; flex-shrink:0; }
-.board-content-body { padding:12px; min-height:0; overflow:auto; overscroll-behavior:contain; touch-action:auto; }
+.board-content-body { padding:12px; min-height:0; overflow:auto; overscroll-behavior:contain; }
 .board-content-body p { font-size:13px; margin:8px 0; }
 .content-panel-actions { display:flex; flex-shrink:0; gap:6px; padding:6px 12px; border-top:1px solid var(--border); }
 .content-panel-actions button, .board-content-body > button { min-height:36px; padding:6px 12px; font-size:13px; }
@@ -1521,7 +1520,24 @@ html.has-iro .color-popup-card{
 .board-tiny-viewport .board-canvas-meta, .board-tiny-viewport .page-nav { display:none; }
 
 /* Board menu: a light list of icon + label rows, grouped by thin dividers. */
-.board-menu { position:fixed; z-index:40; width:248px; padding:6px; border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--btn-fg); box-shadow:var(--shadow); overscroll-behavior:contain; touch-action:pan-y; display:flex; flex-direction:column; gap:2px; }
+.board-menu { position:fixed; z-index:40; width:248px; padding:6px; border:1px solid var(--border); border-radius:10px; color:var(--btn-fg); box-shadow:var(--shadow); overscroll-behavior:contain; display:flex; flex-direction:column; gap:2px; }
+/* When the menu is taller than the screen, a soft shadow at the top or bottom edge shows there is
+   more to scroll. The surface-coloured covers scroll with the items and hide each shadow once
+   that end is reached, so a menu that fits looks plain. */
+.board-menu {
+  --menu-shadow: color-mix(in srgb, var(--btn-fg) 18%, transparent);
+  background:
+    linear-gradient(var(--surface) 30%, transparent) top / 100% 28px no-repeat local,
+    linear-gradient(transparent, var(--surface) 70%) bottom / 100% 28px no-repeat local,
+    radial-gradient(farthest-side at 50% 0, var(--menu-shadow), transparent) top / 100% 10px no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%, var(--menu-shadow), transparent) bottom / 100% 10px no-repeat scroll,
+    var(--surface);
+}
+/* Popups that scroll: a vertical swipe that starts on any item scrolls the list (the board's
+   `* { touch-action: none }` would otherwise block it everywhere but the gaps). */
+.board-menu, .board-menu *,
+.shape-picker, .shape-picker *,
+.board-content-body, .board-content-body * { touch-action: pan-y; }
 .board-menu[hidden] { display:none; }
 .board-menu-header { padding:6px 10px 8px; min-width:0; }
 .board-menu-header small { display:block; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); }
