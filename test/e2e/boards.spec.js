@@ -358,6 +358,63 @@ test('keeps board menus and navigation usable in a short viewport and translates
   await expect(page.locator('#templateBoard')).toHaveText('Usar como plantilla');
 });
 
+function touchAction(locator) {
+  return locator.evaluate((element) => getComputedStyle(element).touchAction);
+}
+test('lets a swipe that starts on any item scroll long menus, pickers and panels', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 160 });
+  await page.locator('#boards').click();
+  const menu = page.locator('#boardMenu');
+  expect(await menu.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
+  // The board blocks touch panning everywhere (`* { touch-action: none }`); without pan-y on the
+  // items, only the gaps between them scrolled the menu.
+  expect(await touchAction(page.locator('#addPage'))).toBe('pan-y');
+  expect(await touchAction(page.locator('#addPage span').last())).toBe('pan-y');
+  await page.locator('#clear').scrollIntoViewIfNeeded();
+  await expect(page.locator('#clear')).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+
+  await page.locator('#shapes').click();
+  await expect(page.locator('#shapePicker')).toBeVisible();
+  expect(await touchAction(page.locator('#shapePicker button').first())).toBe('pan-y');
+  await page.keyboard.press('Escape');
+
+  await boardAction(page, 'openBoards');
+  expect(await touchAction(page.locator('.board-library-panel .board-list-open').first())).toBe(
+    'pan-y'
+  );
+  // The colour wheel is dragged, so its popup keeps blocking touch panning.
+  expect(await touchAction(page.locator('#iroPicker'))).toBe('none');
+});
+
+test('a touch swipe that starts on a Boards menu item scrolls the menu without running it', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'Raw touch input needs the Chrome DevTools Protocol');
+  await page.setViewportSize({ width: 320, height: 320 });
+  await page.locator('#boards').click();
+  const menu = page.locator('#boardMenu');
+  await page
+    .locator('#addPage')
+    .evaluate((item) => item.addEventListener('click', () => (window.addPageClicked = true)));
+  const item = await page.locator('#addPage').boundingBox();
+  const x = Math.round(item.x + item.width / 2),
+    y = Math.round(item.y + item.height / 2);
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, points) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+  await touch('touchStart', [{ x, y }]);
+  for (let step = 1; step <= 10; step++) await touch('touchMove', [{ x, y: y - step * 12 }]);
+  await touch('touchEnd', []);
+  await expect.poll(() => menu.evaluate((element) => element.scrollTop)).toBeGreaterThan(40);
+  await expect(menu).toBeVisible();
+  expect(await page.evaluate(() => window.addPageClicked ?? false)).toBe(false);
+});
+
 async function loadBoard(page, id) {
   return page.evaluate(
     async (id) => (await import('/src/board/storage.ts')).loadBoardDrawing(id),
