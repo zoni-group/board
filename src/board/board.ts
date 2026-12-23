@@ -231,7 +231,7 @@ for (const [id, icon] of [
   const zoomResetBtn = requireElement('zoomReset', 'button');
   const fitBtn = requireElement('fitDrawing', 'button');
   const lockBtn = requireElement('lockBoard', 'button');
-  createFullScreenButton(requireElement('fullScreen', 'button'));
+  createFullScreenButton(requireElement('fullScreen', 'button'), { notify: (s) => setStatus(s) });
   const lock = createBoardLock({
     root: document.documentElement,
     pill: requireElement('unlockBoard', 'button'),

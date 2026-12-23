@@ -299,6 +299,8 @@ const english = {
   savePdfFailed: 'Could not prepare the PDF',
   fullScreen: 'Full screen',
   exitFullScreen: 'Exit full screen',
+  backToFullScreen: 'Back to full screen',
+  homeScreenTip: 'Tip: for full screen without accidental exits, tap Share → Add to Home Screen',
   lockBoard: 'Lock board',
   boardLocked: 'Board locked · press and hold Locked to unlock',
   lockedPill: 'Locked',
@@ -626,6 +628,9 @@ const translations = {
     savePdfFailed: 'No se pudo preparar el PDF',
     fullScreen: 'Pantalla completa',
     exitFullScreen: 'Salir de pantalla completa',
+    backToFullScreen: 'Volver a pantalla completa',
+    homeScreenTip:
+      'Consejo: para pantalla completa sin salidas accidentales, toca Compartir → Añadir a pantalla de inicio',
     lockBoard: 'Bloquear pizarra',
     boardLocked: 'Pizarra bloqueada · mantén pulsado Bloqueada para desbloquear',
     lockedPill: 'Bloqueada',
