@@ -127,3 +127,16 @@ test('Full screen toggles from the zoom bar where the browser allows it', async 
   await expect.poll(active).toBe(false);
   await expect(button).toHaveAttribute('aria-label', 'Full screen');
 });
+
+test('in full screen on iPad, the toolbar moves below Safari’s close and shrink buttons', async ({
+  page,
+}) => {
+  const top = async () => (await page.locator('#pen').boundingBox()).y;
+  const before = await top();
+  // Set by full-screen.ts while Safari or Chrome on iPad is full screen.
+  await page.evaluate(() => document.documentElement.classList.add('board-webkit-full-screen'));
+  await expect.poll(top).toBeGreaterThanOrEqual(Math.max(52, before + 40));
+  await page.evaluate(() => document.documentElement.classList.remove('board-webkit-full-screen'));
+  await expect.poll(top).toBe(before);
+  await expect(page.locator('.full-screen-return')).toBeHidden();
+});
