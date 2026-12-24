@@ -122,11 +122,15 @@ Exercises to put in order; the board shuffles them and writes the key.
 ### shapes
 A row of shapes, for example to compare or label things.
 - "items": 1 to 12 shapes, each an object with:
-  - "shape": "rectangle", "ellipse", "triangle", "speechBubble", "line" or "arrow"
+  - "shape": "rectangle", "ellipse", "triangle", "rightTriangle" (right angle at the
+    bottom left), "speechBubble", "line" or "arrow"
   - "label": optional text shown in the shape (above a line or arrow), up to 100 characters
   - "size": optional, "small", "medium" (default) or "large"
   - "color": optional, one of the colors below
   - "fill": optional, "none" (default), "light" or "solid"
+  - "rotation": optional, degrees clockwise from 0 to 359, for example 180 for an upside-down
+    triangle or 45 for a square-cornered shape on its corner. Not for lines or arrows. The
+    label of a turned shape stays level, below it.
 
 ### numberLine
 A number line with labelled ticks.

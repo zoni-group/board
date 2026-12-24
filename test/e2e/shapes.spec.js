@@ -624,3 +624,108 @@ test('number lines and axes snap to a grid background and keep its spacing', asy
   expect(free.step).toBeUndefined();
   expect(free.start).toEqual({ x: 45, y: 110 });
 });
+
+test('turns a triangle and makes it right-angled, as undoable edits that survive a reload', async ({
+  page,
+}) => {
+  // Low enough that the rotate handle has room above it.
+  const object = shape({ kind: 'triangle', start: { x: 80, y: 120 }, end: { x: 240, y: 220 } });
+  await seed(page, [{ type: 'shape-set', object }]);
+  await choose(page, 'triangle');
+  await page.locator('#pad').click({ position: { x: 160, y: 190 } });
+  await expect(page.locator('.object-selection-handle.is-rotate')).toBeVisible();
+  await expect(page.locator('.object-selection-handle.is-apex')).toBeVisible();
+
+  await drag(page, { x: 160, y: 120 }, { x: 84, y: 130 });
+  await expect.poll(async () => (await shapes(page))[0].apex).toBe(0);
+  // Nothing is drawn where the sloping side used to be; the upright side is.
+  await expect.poll(async () => blank(await pixel(page, 80, 160))).toBe(false);
+
+  await drag(page, { x: 160, y: 92 }, { x: 240, y: 171 });
+  await expect.poll(async () => (await shapes(page))[0].rotation).toBe(90);
+  expect((await shapes(page))[0]).toMatchObject({ apex: 0, start: object.start, end: object.end });
+  expect((await snapshot(page)).commands).toHaveLength(3);
+  // Turned a quarter, the upright side runs along the top.
+  await expect.poll(async () => blank(await pixel(page, 160, 90))).toBe(false);
+
+  await page.locator('#undo').click();
+  await expect.poll(async () => (await shapes(page))[0].rotation).toBeUndefined();
+  await page.locator('#redo').click();
+  await expect.poll(async () => (await shapes(page))[0].rotation).toBe(90);
+  await page.reload();
+  await expect(page.locator('#shapes')).toBeEnabled();
+  expect((await shapes(page))[0]).toMatchObject({ rotation: 90, apex: 0 });
+  await expect.poll(async () => blank(await pixel(page, 160, 90))).toBe(false);
+});
+
+test('turns a shape by touch and keyboard, and Escape cancels an unfinished turn', async ({
+  page,
+}) => {
+  const object = shape({ start: { x: 80, y: 120 }, end: { x: 240, y: 220 } });
+  await seed(page, [{ type: 'shape-set', object }]);
+  await choose(page, 'rectangle');
+  await page.locator('#pad').click({ position: { x: 160, y: 170 } });
+  await pointer(page, 'pointerdown', 1, 160, 86);
+  await pointer(page, 'pointermove', 1, 215, 114);
+  await pointer(page, 'pointerup', 1, 215, 114);
+  await expect.poll(async () => (await shapes(page))[0].rotation).toBe(45);
+
+  await page.locator('#pad').focus();
+  await page.keyboard.press(']');
+  await expect.poll(async () => (await shapes(page))[0].rotation).toBe(60);
+  await page.keyboard.press('[');
+  await page.keyboard.press('[');
+  await page.keyboard.press('[');
+  await page.keyboard.press('[');
+  await expect.poll(async () => (await shapes(page))[0].rotation).toBeUndefined();
+  const { length } = (await snapshot(page)).commands;
+
+  const rect = await page.locator('#pad').boundingBox();
+  await page.mouse.move(rect.x + 160, rect.y + 92);
+  await page.mouse.down();
+  await page.mouse.move(rect.x + 240, rect.y + 170, { steps: 3 });
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  expect((await snapshot(page)).commands).toHaveLength(length);
+});
+
+test('exports a turned shape whole in the PNG', async ({ page }) => {
+  // A flat bar turned upright: its ink is only above and below its unturned box.
+  const object = shape({
+    start: { x: 100, y: 190 },
+    end: { x: 300, y: 210 },
+    rotation: 90,
+    fill: { color: '#2563eb', solid: true },
+  });
+  await seed(page, [{ type: 'shape-set', object }]);
+  const pending = page.waitForEvent('download');
+  await boardAction(page, 'save');
+  const stream = await (await pending).createReadStream();
+  const chunks = [];
+  for await (const chunk of stream) chunks.push(chunk);
+  const tall = await page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(image, 0, 0);
+    const { data: px } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    let [left, right, top, bottom] = [Infinity, -1, Infinity, -1];
+    for (let y = 0; y < canvas.height; y++)
+      for (let x = 0; x < canvas.width; x++) {
+        const i = (y * canvas.width + x) * 4;
+        if (px[i + 2] - px[i] < 100) continue;
+        left = Math.min(left, x);
+        right = Math.max(right, x);
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y);
+      }
+    return (bottom - top + 1) / (right - left + 1);
+  }, Buffer.concat(chunks).toString('base64'));
+  // 206 by 26 units with the outline, upright.
+  expect(tall).toBeGreaterThan(7);
+  expect(tall).toBeLessThan(9);
+});

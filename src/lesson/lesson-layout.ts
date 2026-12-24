@@ -5,6 +5,7 @@
  */
 import type {
   AtomicCommand,
+  ShapeKind,
   ShapeObject,
   TableObject,
   TextObject,
@@ -13,6 +14,7 @@ import type {
 } from '../board/model.ts';
 import { TABLE_PADDING, layoutTable, wrapParagraphs } from '../board/content.ts';
 import { layoutText, textFont } from '../board/text-layout.ts';
+import { shapeBounds } from '../board/shapes.ts';
 import { COLOR_PRESETS } from '../board/presets.ts';
 import { contrastRatio } from '../board/color.ts';
 import { emptyBoard, normalizeBoardDocument } from '../board/storage.ts';
@@ -310,7 +312,12 @@ function layoutShapes(
   top: number
 ): Placed {
   const gap = 24;
-  type Item = (typeof block.items)[number] & { width: number; height: number };
+  /** `width` and `height` are the room an item takes; a turned shape's own box is `box`. */
+  type Item = (typeof block.items)[number] & {
+    width: number;
+    height: number;
+    box?: { width: number; height: number };
+  };
   const items: Item[] = block.items.map((item) => {
     let width = SHAPE_WIDTH[item.size];
     // A line or arrow grows (up to the large size) to keep its label on one line.
@@ -330,10 +337,20 @@ function layoutShapes(
       width = Math.max(width, Math.min(SHAPE_WIDTH.large, Math.ceil(Math.max(whole, widest)) + 16));
     }
     if (item.shape === 'line' || item.shape === 'arrow') return { ...item, width, height: 48 };
+    const triangle = item.shape === 'triangle' || item.shape === 'rightTriangle';
+    if (item.rotation) {
+      // A turned shape keeps its size and carries its label, still level, underneath.
+      const box = { width, height: Math.round(width * (triangle ? 0.8 : 0.6)) };
+      const turned = shapeBounds(boxShape(item, 0, 0, box));
+      const room = Math.max(width, Math.ceil(turned.width));
+      const label = makeText(ctx, item.label, 0, 0, room, { ...LABEL_BELOW });
+      const height = Math.ceil(turned.height) + (label ? LABEL_GAP + label.height : 0);
+      return { ...item, width: room, height, box };
+    }
     // A box grows taller until its label fits inside the part of it that can hold text.
     const room = labelRoom(item.shape, width);
     const label = makeText(ctx, item.label, 0, 0, room.width, labelStyle(item));
-    const base = Math.round(width * (item.shape === 'triangle' ? 0.8 : 0.6));
+    const base = Math.round(width * (triangle ? 0.8 : 0.6));
     const height = label ? Math.max(base, Math.ceil((label.height + 16) / room.share)) : base;
     return { ...item, width, height };
   });
@@ -377,35 +394,36 @@ function layoutShapes(
           label.object.position.y = lineY - STROKE * 3 - label.height;
           commands.push({ type: 'text-set', object: label.object });
         }
-      } else {
-        const shape: ShapeObject = {
-          id: crypto.randomUUID(),
-          kind: item.shape,
-          start: { x, y: itemTop },
-          end: { x: x + item.width, y: itemTop + item.height },
-          size: STROKE,
-          inkRaw,
-          ...(item.fill === 'none'
-            ? {}
-            : { fill: item.fill === 'solid' ? { color: inkRaw, solid: true } : { color: inkRaw } }),
-        };
+      } else if (item.box) {
+        const shape = boxShape(item, 0, 0, item.box);
+        const turned = shapeBounds(shape);
+        const dx = x + (item.width - turned.width) / 2 - turned.x,
+          dy = itemTop - turned.y;
+        for (const point of [shape.start, shape.end]) {
+          point.x += dx;
+          point.y += dy;
+        }
         commands.push({ type: 'shape-set', object: shape });
+        const label = makeText(ctx, item.label, x, itemTop, item.width, { ...LABEL_BELOW });
+        if (label) {
+          label.object.position.y = itemTop + turned.height + LABEL_GAP;
+          commands.push({ type: 'text-set', object: label.object });
+        }
+      } else {
+        commands.push({ type: 'shape-set', object: boxShape(item, x, itemTop, item) });
         // The label is centred inside the shape's body.
         const room = labelRoom(item.shape, item.width);
         const label = makeText(
           ctx,
           item.label,
-          x + (item.width - room.width) / 2,
+          x + (room.left ?? (item.width - room.width) / 2),
           itemTop,
           room.width,
           labelStyle(item)
         );
         if (label) {
-          // A triangle's centre of mass sits lower; a speech bubble's body is its top 78%.
-          const middle =
-            itemTop +
-            item.height *
-              (item.shape === 'triangle' ? 0.62 : item.shape === 'speechBubble' ? 0.39 : 0.5);
+          // A triangle is widest at its base; a speech bubble's body is its top 78%.
+          const middle = itemTop + item.height * (LABEL_MIDDLE[item.shape] ?? 0.5);
           label.object.position.y = middle - label.height / 2;
           commands.push({ type: 'text-set', object: label.object });
         }
@@ -417,13 +435,50 @@ function layoutShapes(
   return { height: y - gap / 2 - top };
 }
 
+/** The space between a turned shape and the label under it. */
+const LABEL_GAP = 8;
+const LABEL_BELOW: TextStyle = { size: TEXT_SIZE.detail, align: 'center' };
+/** Where a label's middle sits down the shape's height, when that isn't halfway. */
+const LABEL_MIDDLE: Partial<Record<LessonShape['shape'], number>> = {
+  triangle: 0.62,
+  rightTriangle: 0.72,
+  speechBubble: 0.39,
+};
+type LessonShape = Extract<LessonBlock, { type: 'shapes' }>['items'][number];
+/** A closed lesson shape as a board object, its unturned box at `x`, `y`. */
+function boxShape(
+  item: LessonShape,
+  x: number,
+  y: number,
+  box: { width: number; height: number }
+): ShapeObject {
+  const right = item.shape === 'rightTriangle';
+  const inkRaw = ink(item.color);
+  return {
+    id: crypto.randomUUID(),
+    kind: right ? 'triangle' : (item.shape as ShapeKind),
+    start: { x, y },
+    end: { x: x + box.width, y: y + box.height },
+    size: STROKE,
+    inkRaw,
+    ...(item.fill === 'none'
+      ? {}
+      : { fill: item.fill === 'solid' ? { color: inkRaw, solid: true } : { color: inkRaw } }),
+    ...(item.rotation ? { rotation: item.rotation } : {}),
+    // The right angle is at the bottom left.
+    ...(right ? { apex: 0 } : {}),
+  };
+}
+
 /**
  * The part of a box shape that can hold its label: its width, and the share of the shape's
  * height it covers (a speech bubble's body is its top 78%; an ellipse or triangle narrows).
  */
-function labelRoom(shape: string, width: number): { width: number; share: number } {
+function labelRoom(shape: string, width: number): { width: number; share: number; left?: number } {
   if (shape === 'ellipse') return { width: width * 0.72, share: 0.72 };
   if (shape === 'triangle') return { width: width * 0.5, share: 0.45 };
+  // Beside the upright side, in the lower half.
+  if (shape === 'rightTriangle') return { width: width * 0.42, share: 0.45, left: width * 0.06 };
   return { width: width - 24, share: shape === 'speechBubble' ? 0.78 : 1 };
 }
 function labelStyle(item: { color: ColorName; fill: string }): TextStyle {

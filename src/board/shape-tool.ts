@@ -6,7 +6,7 @@ import type { BoardCommand, Point, ShapeFill, ShapeKind, ShapeObject } from './m
 import { loadText, saveText } from '../shared/storage.ts';
 import { fillName, renderFillChip } from './fill-palette.ts';
 import type { FillPalette } from './fill-palette.ts';
-import { applyViewport, screenToWorld } from './viewport.ts';
+import { applyViewport, screenToWorld, visibleBounds } from './viewport.ts';
 import type { BoardViewport } from './viewport.ts';
 import type { SelectionController } from './selection.ts';
 import { constrainPopup } from './screen-layout.ts';
@@ -193,7 +193,10 @@ export function createShapeTool(options: ShapeToolOptions) {
       view = options.getViewport();
     const existing = selected();
     const handle = existing
-      ? hitShapeHandle(existing, current, (event.pointerType === 'touch' ? 22 : 10) / view.zoom)
+      ? hitShapeHandle(existing, current, (event.pointerType === 'touch' ? 22 : 10) / view.zoom, {
+          zoom: view.zoom,
+          visible: visibleBounds(view, canvas.getBoundingClientRect()),
+        })
       : -1;
     if (existing && (handle >= 0 || hitShape(existing, current, 6 / view.zoom))) {
       options.selection.begin(event, { kind: 'shape', id: existing.id }, handle);

@@ -23,13 +23,23 @@ import type { BoardScene } from './scene-renderer.ts';
 import { cachedTextLayout, containsPoint } from './text-layout.ts';
 import {
   alignToGrid,
+  APEX_HANDLE,
+  apexHandle,
   constrainedEnd,
+  growBox,
   hitShape,
   hitShapeHandle,
   isBox,
   isFillable,
+  resizeBox,
+  ROTATE_HANDLE,
+  ROTATE_STEP,
+  rotateBy,
+  rotateHandle,
+  rotateTo,
   shapeBounds,
   shapeHandles,
+  slideApex,
 } from './shapes.ts';
 import { fillName, renderFillChip } from './fill-palette.ts';
 import type { FillPalette } from './fill-palette.ts';
@@ -107,9 +117,12 @@ export function createSelection(options: SelectionOptions) {
   outline.hidden = true;
   outline.tabIndex = 0;
   outline.setAttribute('role', 'group');
-  const handles = Array.from({ length: 4 }, () => {
+  // Four corners, then the round ones: rotate, and a triangle's top point.
+  const handles = Array.from({ length: 6 }, (_, index) => {
     const handle = document.createElement('span');
     handle.className = 'object-selection-handle';
+    handle.classList.toggle('is-rotate', index === ROTATE_HANDLE);
+    handle.classList.toggle('is-apex', index === APEX_HANDLE);
     outline.append(handle);
     return handle;
   });
@@ -183,6 +196,13 @@ export function createSelection(options: SelectionOptions) {
       options.view(),
       rect
     );
+  }
+  function handleView() {
+    const view = options.view();
+    return {
+      zoom: view.zoom,
+      visible: visibleBounds(view, canvas.getBoundingClientRect()),
+    };
   }
   function translate(original: SelectedObject, delta: Point): SelectedObject {
     switch (original.kind) {
@@ -420,12 +440,27 @@ export function createSelection(options: SelectionOptions) {
       width: `${area.width * view.zoom}px`,
       height: `${area.height * view.zoom}px`,
     });
-    const corners =
+    const corners: (Point | null)[] =
       object.kind === 'shape'
-        ? shapeHandles(object.value)
+        ? [...shapeHandles(object.value)]
         : object.kind === 'image' || object.kind === 'video'
           ? contentCorners(options.textContext, object.value)
           : [];
+    let reach = area;
+    if (object.kind === 'shape') {
+      const rotate = rotateHandle(object.value, handleView());
+      corners[ROTATE_HANDLE] = rotate;
+      corners[APEX_HANDLE] = apexHandle(object.value);
+      // The action bar keeps clear of the rotate handle too.
+      const room = 10 / view.zoom;
+      if (rotate)
+        reach = unionBounds(area, {
+          x: rotate.x,
+          y: rotate.y - room,
+          width: 0,
+          height: room * 2,
+        });
+    }
     handles.forEach((handle, index) => {
       const corner = corners[index];
       handle.hidden = !corner;
@@ -453,7 +488,7 @@ export function createSelection(options: SelectionOptions) {
       fill.title = fill.getAttribute('aria-label')!;
     }
     actions.hidden ||= Boolean(drag);
-    placeActions(anchor, area, view, rect);
+    placeActions(worldToScreen(reach, view, rect), reach, view, rect);
   }
   function labels() {
     move.textContent = t('moveText');
@@ -616,7 +651,15 @@ export function createSelection(options: SelectionOptions) {
     drag = { id: event.pointerId, start: p, latest: p, original, handle };
     draft = original;
     canvas.focus({ preventScroll: true });
-    options.status(t('selectedObject'));
+    options.status(
+      t(
+        original.kind === 'shape' && handle === ROTATE_HANDLE
+          ? 'rotateHint'
+          : original.kind === 'shape' && handle === APEX_HANDLE
+            ? 'apexHint'
+            : 'selectedObject'
+      )
+    );
     paint();
   }
   function update(p: Point, shift: boolean) {
@@ -624,14 +667,19 @@ export function createSelection(options: SelectionOptions) {
     drag.latest = p;
     const original = drag.original;
     if (drag.handle >= 0 && original.kind === 'shape') {
-      const value = cloneShapeObject(original.value),
-        handles = shapeHandles(value),
-        handle = handles[drag.handle];
-      const next = { x: handle.x + p.x - drag.start.x, y: handle.y + p.y - drag.start.y };
-      if (isBox(value.kind)) {
-        value.start = { ...handles[(drag.handle + 2) % 4] };
-        value.end = constrainedEnd(value.kind, value.start, next, shift);
-      } else {
+      let value = cloneShapeObject(original.value);
+      const handle =
+        drag.handle === APEX_HANDLE ? apexHandle(value)! : shapeHandles(value)[drag.handle];
+      // Dragged from where it was gripped, so the handle doesn't jump to the pointer.
+      const next = handle && {
+        x: handle.x + p.x - drag.start.x,
+        y: handle.y + p.y - drag.start.y,
+      };
+      if (drag.handle === ROTATE_HANDLE) value = rotateBy(value, drag.start, p, shift);
+      else if (drag.handle === APEX_HANDLE)
+        value = slideApex(value, next, 10 / options.view().zoom);
+      else if (isBox(value.kind)) value = resizeBox(value, drag.handle, next, shift);
+      else {
         const anchor = drag.handle === 0 ? value.end : value.start;
         value[drag.handle === 0 ? 'start' : 'end'] = constrainedEnd(
           value.kind,
@@ -836,7 +884,8 @@ export function createSelection(options: SelectionOptions) {
           ? hitShapeHandle(
               object.value,
               point(event),
-              (event.pointerType === 'touch' ? 22 : 10) / options.view().zoom
+              (event.pointerType === 'touch' ? 22 : 10) / options.view().zoom,
+              handleView()
             )
           : object?.kind === 'image' || object?.kind === 'video'
             ? contentCorners(options.textContext, object.value).findIndex(
@@ -998,6 +1047,21 @@ export function createSelection(options: SelectionOptions) {
         editSelected();
         return true;
       }
+      if (
+        (event.key === '[' || event.key === ']') &&
+        object.kind === 'shape' &&
+        isFillable(object.value.kind)
+      ) {
+        event.preventDefault();
+        flushStyle();
+        const original = lookup();
+        if (original?.kind !== 'shape') return true;
+        const by = event.key === ']' ? ROTATE_STEP : -ROTATE_STEP;
+        const value = rotateTo(original.value, (original.value.rotation ?? 0) + by, true);
+        commit(command(original, { kind: 'shape', value }));
+        options.redraw();
+        return true;
+      }
       const offsets: Record<string, Point> = {
         ArrowLeft: { x: -step, y: 0 },
         ArrowRight: { x: step, y: 0 },
@@ -1021,9 +1085,12 @@ export function createSelection(options: SelectionOptions) {
         offset.y = Math.sign(offset.y) * scale;
       }
       if (event.altKey && original.kind === 'shape') {
-        const value = cloneShapeObject(original.value);
-        value.end.x += offset.x;
-        value.end.y += offset.y;
+        let value = cloneShapeObject(original.value);
+        if (isBox(value.kind)) value = growBox(value, offset);
+        else {
+          value.end.x += offset.x;
+          value.end.y += offset.y;
+        }
         commit(command(original, { kind: 'shape', value: alignToGrid(value) }));
       } else {
         const next = translate(original, offset);

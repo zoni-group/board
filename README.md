@@ -344,6 +344,17 @@ just that shape; each change is one undoable step. The chip opens a small palett
 Line, arrow, number line, and axes have no fill. Older app versions show fills as outlines and
 skip the four newer shape kinds until they update.
 
+### Turning shapes and right-angled triangles
+
+A selected closed shape shows a filled round handle outside its top edge (its bottom edge when
+there is no room above). Drag it to turn the shape around its centre; it sticks every 15 degrees, and
+Shift allows only those stops. With the board focused, `[` and `]` turn by 15 degrees. A triangle
+also has a round handle on its top point: slide it left or right, where it sticks at both ends for
+a right angle and in the middle for two equal sides. Resizing a turned shape follows its own sides and
+keeps the opposite corner still. Lines, arrows and number lines turn by dragging an end; axes stay
+upright. Shapes store these as optional `rotation` (degrees) and `apex` (0 to 1) fields; older app
+versions show such shapes upright with a centred point.
+
 While Shapes is active, tap a shape to select it, drag its body to move it, and drag a corner
 handle to resize a box shape (rectangle, ellipse, triangle, speech bubble, axes). Lines, arrows, and number lines have two endpoint handles; their direction
 is preserved. Hold Shift while resizing for the same constraints. Change color or width to restyle

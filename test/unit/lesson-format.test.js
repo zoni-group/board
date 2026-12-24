@@ -67,6 +67,7 @@ describe('reading a chatbot answer', () => {
       size: 'medium',
       color: 'graphite',
       fill: 'light',
+      rotation: 0,
     });
     expect(line).toEqual({
       type: 'numberLine',
@@ -459,5 +460,28 @@ describe('gaps, keys and new blocks', () => {
       'pages[0].blocks[0].items[1].parts lessonMissing',
       'pages[0].blocks[1].items[0].rows lessonBadRange',
     ]);
+  });
+});
+
+describe('turned shapes', () => {
+  const read = (item) =>
+    parseLesson(
+      JSON.stringify({
+        format: 'zoni-lesson',
+        version: 1,
+        title: 'T',
+        pages: [{ blocks: [{ type: 'shapes', items: [item] }] }],
+      })
+    );
+  it('reads a right triangle and its rotation in degrees', () => {
+    const { lesson } = read({ shape: 'rightTriangle', rotation: 450 });
+    expect(lesson.pages[0].blocks[0].items[0]).toMatchObject({
+      shape: 'rightTriangle',
+      rotation: 90,
+    });
+  });
+  it('reports a rotation that is not a number', () => {
+    const result = read({ shape: 'triangle', rotation: 'left' });
+    expect(JSON.stringify(result)).toContain('.rotation');
   });
 });

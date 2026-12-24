@@ -1,4 +1,10 @@
-import { assertNever, BOX_SHAPES, expandCommands, FILLABLE_SHAPES } from './model.ts';
+import {
+  assertNever,
+  BOX_SHAPES,
+  expandCommands,
+  FILLABLE_SHAPES,
+  normalizeRotation,
+} from './model.ts';
 import type { BoardCommand, Point, ShapeKind, ShapeObject } from './model.ts';
 import { boundsIntersect } from './viewport.ts';
 import type { BoardBounds } from './viewport.ts';
@@ -48,6 +54,20 @@ export function boxBounds(shape: ShapeObject): BoardBounds {
     width: Math.abs(shape.end.x - shape.start.x),
     height: Math.abs(shape.end.y - shape.start.y),
   };
+}
+
+/** `point` turned clockwise by `degrees` around `center`. */
+function turn(point: Point, center: Point, degrees: number): Point {
+  if (!degrees) return { x: point.x, y: point.y };
+  const angle = (degrees * Math.PI) / 180,
+    cos = Math.cos(angle),
+    sin = Math.sin(angle);
+  const dx = point.x - center.x,
+    dy = point.y - center.y;
+  return { x: center.x + dx * cos - dy * sin, y: center.y + dx * sin + dy * cos };
+}
+function centerOf(shape: ShapeObject): Point {
+  return { x: (shape.start.x + shape.end.x) / 2, y: (shape.start.y + shape.end.y) / 2 };
 }
 
 /** Shift: equal box sides, or line angles in 45-degree increments. */
@@ -255,8 +275,14 @@ function arc(cx: number, cy: number, r: number, from: number, to: number, count:
     return { x: cx + r * Math.cos(angle), y: cy + r * Math.sin(angle) };
   });
 }
-/** Closed shapes as a polygon, within `tolerance` of the true outline. */
+/** Closed shapes as a polygon, turned, within `tolerance` of the true outline. */
 function closedPolygon(shape: ShapeObject, tolerance: number): Point[] {
+  const points = uprightPolygon(shape, tolerance);
+  if (!shape.rotation) return points;
+  const center = centerOf(shape);
+  return points.map((point) => turn(point, center, shape.rotation!));
+}
+function uprightPolygon(shape: ShapeObject, tolerance: number): Point[] {
   const { x, y, width, height } = boxBounds(shape);
   const steps = (radius: number, turn: number) =>
     radius <= 0
@@ -275,7 +301,7 @@ function closedPolygon(shape: ShapeObject, tolerance: number): Point[] {
       ];
     case 'triangle':
       return [
-        { x: x + width / 2, y },
+        { x: x + width * (shape.apex ?? 0.5), y },
         { x: x + width, y: y + height },
         { x, y: y + height },
       ];
@@ -332,6 +358,7 @@ function insideShape(shape: ShapeObject, point: Point): boolean {
   if (!isFillable(shape.kind)) return false;
   if (shape.kind === 'ellipse') {
     const box = boxBounds(shape);
+    point = turn(point, centerOf(shape), -(shape.rotation ?? 0));
     return (
       ((point.x - box.x - box.width / 2) / (box.width / 2)) ** 2 +
         ((point.y - box.y - box.height / 2) / (box.height / 2)) ** 2 <=
@@ -341,8 +368,26 @@ function insideShape(shape: ShapeObject, point: Point): boolean {
   return insidePolygon(point, closedPolygon(shape, 0.5));
 }
 
+/** Points that span a turned shape: its corners, or the far sides of an ellipse. */
+function turnedExtent(shape: ShapeObject): Point[] {
+  if (shape.kind !== 'ellipse') return closedPolygon(shape, 0.25);
+  const { width, height } = boxBounds(shape),
+    center = centerOf(shape),
+    angle = (shape.rotation! * Math.PI) / 180;
+  const dx = Math.hypot((width / 2) * Math.cos(angle), (height / 2) * Math.sin(angle)),
+    dy = Math.hypot((width / 2) * Math.sin(angle), (height / 2) * Math.cos(angle));
+  return [
+    { x: center.x - dx, y: center.y - dy },
+    { x: center.x + dx, y: center.y + dy },
+  ];
+}
+
 export function shapeBounds(shape: ShapeObject): BoardBounds {
-  const points = isBox(shape.kind) ? [shape.start, shape.end] : openSegments(shape).flat();
+  const points = !isBox(shape.kind)
+    ? openSegments(shape).flat()
+    : shape.rotation
+      ? turnedExtent(shape)
+      : [shape.start, shape.end];
   // Axes ticks and arrowheads can reach past the box.
   if (shape.kind === 'axes') points.push(...openSegments(shape).flat());
   let left = Infinity,
@@ -378,20 +423,18 @@ export function drawShape(
   ctx.beginPath();
   const box = boxBounds(shape);
   switch (shape.kind) {
-    case 'rectangle':
-      ctx.rect(box.x, box.y, box.width, box.height);
-      break;
     case 'ellipse':
       ctx.ellipse(
         box.x + box.width / 2,
         box.y + box.height / 2,
         box.width / 2,
         box.height / 2,
-        0,
+        ((shape.rotation ?? 0) * Math.PI) / 180,
         0,
         Math.PI * 2
       );
       break;
+    case 'rectangle':
     case 'triangle':
     case 'speechBubble': {
       const [first, ...rest] = closedPolygon(shape, 0.25);
@@ -483,18 +526,61 @@ export function hitShape(shape: ShapeObject, point: Point, padding: number): boo
   return intersectsShape({ ...shape, fill: undefined }, point, point, padding);
 }
 
+/** Resize handles: a box's corners (clockwise from its own top left), or a line's two ends. */
 export function shapeHandles(shape: ShapeObject): Point[] {
   if (!isBox(shape.kind)) return [shape.start, shape.end];
-  const { x, y, width, height } = boxBounds(shape);
+  const { x, y, width, height } = boxBounds(shape),
+    center = centerOf(shape);
   return [
     { x, y },
     { x: x + width, y },
     { x: x + width, y: y + height },
     { x, y: y + height },
-  ];
+  ].map((corner) => turn(corner, center, shape.rotation ?? 0));
 }
 
-export function hitShapeHandle(shape: ShapeObject, point: Point, padding: number): number {
+/** Handle numbers after the four corners. */
+export const ROTATE_HANDLE = 4;
+export const APEX_HANDLE = 5;
+/** Screen distance from a closed shape's edge to its rotate handle. */
+const ROTATE_GAP = 28;
+/** Screen room the action bar needs above the rotate handle. */
+const BAR_ROOM = 64;
+/** What part of the board shows, and how large; the rotate handle keeps its screen distance. */
+export interface HandleView {
+  zoom: number;
+  visible: BoardBounds;
+}
+
+/**
+ * The rotate handle, outside the top edge. It moves to the bottom one when the top is out of
+ * view or too close to it for the action bar, which then keeps its place above the shape.
+ */
+export function rotateHandle(shape: ShapeObject, { zoom, visible }: HandleView): Point | null {
+  if (!isFillable(shape.kind)) return null;
+  const { x, y, width, height } = boxBounds(shape);
+  const [above, below] = [y - ROTATE_GAP / zoom, y + height + ROTATE_GAP / zoom].map((edge) =>
+    turn({ x: x + width / 2, y: edge }, centerOf(shape), shape.rotation ?? 0)
+  );
+  const shows = (p: Point, room = 0) =>
+    p.x >= visible.x &&
+    p.x <= visible.x + visible.width &&
+    p.y >= visible.y + room / zoom &&
+    p.y <= visible.y + visible.height;
+  return !shows(above, BAR_ROOM) && shows(below) ? below : above;
+}
+
+/** The handle on a triangle's top point. */
+export function apexHandle(shape: ShapeObject): Point | null {
+  return shape.kind === 'triangle' ? closedPolygon(shape, 1)[0] : null;
+}
+
+export function hitShapeHandle(
+  shape: ShapeObject,
+  point: Point,
+  padding: number,
+  view?: HandleView
+): number {
   const bounds = boxBounds(shape);
   const spacing = isBox(shape.kind)
     ? Math.min(bounds.width, bounds.height)
@@ -502,13 +588,71 @@ export function hitShapeHandle(shape: ShapeObject, point: Point, padding: number
   // Leave the center available for movement even when touch targets overlap on small shapes.
   const radius = Math.min(padding, spacing / 3);
   let closest = -1,
-    distance = radius;
-  shapeHandles(shape).forEach((handle, index) => {
+    distance = Infinity;
+  const test = (handle: Point | null, index: number, reach: number) => {
+    if (!handle) return;
     const next = Math.hypot(handle.x - point.x, handle.y - point.y);
-    if (next <= distance) {
+    if (next <= reach && next <= distance) {
       closest = index;
       distance = next;
     }
-  });
+  };
+  shapeHandles(shape).forEach((handle, index) => test(handle, index, radius));
+  if (view) {
+    // At a right angle the triangle's point sits on a corner, and wins it.
+    test(apexHandle(shape), APEX_HANDLE, radius);
+    test(rotateHandle(shape, view), ROTATE_HANDLE, padding);
+  }
   return closest;
+}
+
+/** A box shape with one corner dragged to `to`; the opposite corner stays where it is. */
+export function resizeBox(
+  shape: ShapeObject,
+  corner: number,
+  to: Point,
+  constrain: boolean
+): ShapeObject {
+  const anchor = shapeHandles(shape)[(corner + 2) % 4];
+  const rotation = shape.rotation ?? 0;
+  // Sides are measured along the shape's own edges, then the box is laid around its new centre.
+  const end = constrainedEnd(shape.kind, anchor, turn(to, anchor, -rotation), constrain);
+  if (!rotation) return { ...shape, start: anchor, end };
+  const far = turn(end, anchor, rotation);
+  const center = { x: (anchor.x + far.x) / 2, y: (anchor.y + far.y) / 2 };
+  return { ...shape, start: turn(anchor, center, -rotation), end: turn(far, center, -rotation) };
+}
+
+/** Alt+arrows: the end corner moves along the shape's own sides. */
+export function growBox(shape: ShapeObject, by: Point): ShapeObject {
+  const corner = shapeHandles(shape)[2];
+  const to = turn({ x: corner.x + by.x, y: corner.y + by.y }, corner, shape.rotation ?? 0);
+  return resizeBox(shape, 2, to, false);
+}
+
+export const ROTATE_STEP = 15;
+/** The shape turned to `degrees`, sticking near every 15°; `constrain` allows only those. */
+export function rotateTo(shape: ShapeObject, degrees: number, constrain: boolean): ShapeObject {
+  const stop = Math.round(degrees / ROTATE_STEP) * ROTATE_STEP;
+  const rotation = constrain || Math.abs(degrees - stop) <= 3 ? stop : Math.round(degrees);
+  return { ...shape, rotation: normalizeRotation(rotation) };
+}
+/** The shape turned as far as the pointer went around its centre, from `from` to `to`. */
+export function rotateBy(
+  shape: ShapeObject,
+  from: Point,
+  to: Point,
+  constrain: boolean
+): ShapeObject {
+  const center = centerOf(shape);
+  const angle = (p: Point) => (Math.atan2(p.y - center.y, p.x - center.x) * 180) / Math.PI;
+  return rotateTo(shape, (shape.rotation ?? 0) + angle(to) - angle(from), constrain);
+}
+
+/** A triangle with its top point slid to `to`, sticking within `reach` of the left, centre and right. */
+export function slideApex(shape: ShapeObject, to: Point, reach: number): ShapeObject {
+  const { x, width } = boxBounds(shape);
+  const at = (turn(to, centerOf(shape), -(shape.rotation ?? 0)).x - x) / width;
+  const stop = [0, 0.5, 1].find((value) => Math.abs(at - value) * width <= reach);
+  return { ...shape, apex: stop ?? Math.max(0, Math.min(1, at)) };
 }

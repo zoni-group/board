@@ -10,7 +10,7 @@ import {
   withAnswers,
 } from '../../src/lesson/lesson-layout.ts';
 import { normalizeCommand } from '../../src/board/model.ts';
-import { drawShape } from '../../src/board/shapes.ts';
+import { drawShape, shapeBounds } from '../../src/board/shapes.ts';
 import { layoutText } from '../../src/board/text-layout.ts';
 import { visibleBounds } from '../../src/board/viewport.ts';
 
@@ -610,5 +610,40 @@ describe('laying out the new blocks', () => {
     const markers = texts(commands).map((t) => lineText(t.paragraphs[0]));
     expect(markers).toContain('a.');
     expect(markers).toContain('b.');
+  });
+});
+
+describe('turned lesson shapes', () => {
+  const place = (...items) => {
+    const { commands } = layoutLessonPage(measuring(), pageOf({ type: 'shapes', items }));
+    return {
+      shapes: commands.filter((c) => c.type === 'shape-set').map((c) => c.object),
+      label: (text) => texts(commands).find((o) => o.paragraphs.some((p) => lineText(p) === text)),
+      commands,
+    };
+  };
+  it('draws a right triangle as a triangle with its point over the left side', () => {
+    const { shapes, label, commands } = place({ shape: 'rightTriangle', label: 'A' });
+    expect(shapes[0]).toMatchObject({ kind: 'triangle', apex: 0 });
+    // The label stays inside, below the sloping side.
+    const { x, y } = label('A').position;
+    const across = (x - shapes[0].start.x) / (shapes[0].end.x - shapes[0].start.x);
+    const down = (y - shapes[0].start.y) / (shapes[0].end.y - shapes[0].start.y);
+    expect(down).toBeGreaterThan(across);
+    for (const command of commands) expect(normalizeCommand(command)).toEqual(command);
+  });
+  it('gives turned shapes room side by side, with level labels below them', () => {
+    const { shapes, label } = place(
+      { shape: 'rectangle', label: 'A', rotation: 45 },
+      { shape: 'rightTriangle', label: 'B', rotation: 90 },
+      { shape: 'ellipse', rotation: 30 }
+    );
+    expect(shapes.map((s) => s.rotation)).toEqual([45, 90, 30]);
+    const [a, b, c] = shapes.map(shapeBounds);
+    expect(a.x).toBeGreaterThanOrEqual(PAGE.left);
+    expect(b.x).toBeGreaterThan(a.x + a.width);
+    expect(c.x).toBeGreaterThan(b.x + b.width);
+    expect(label('A').position.y).toBeGreaterThanOrEqual(a.y + a.height);
+    expect(label('B').position.y).toBeGreaterThanOrEqual(b.y + b.height);
   });
 });

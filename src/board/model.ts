@@ -60,6 +60,10 @@ export interface ShapeObject {
   inkRaw: string;
   /** Absent means no fill. Only on closed shapes. */
   fill?: ShapeFill;
+  /** Degrees clockwise around the box's centre. Absent means upright. Only on closed shapes. */
+  rotation?: number;
+  /** Triangles: the top point's place along the box, 0 (left) to 1 (right). Absent means 0.5. */
+  apex?: number;
   /** Number lines and axes drawn on grid or dot paper: the grid spacing their ticks follow. */
   step?: number;
 }
@@ -276,7 +280,10 @@ export function normalizeShapeObject(value: unknown): ShapeObject | null {
   const shapeKind = kind as ShapeKind;
   if (BOX_SHAPES.includes(shapeKind)) {
     if (width === 0 || height === 0) return null;
-    const fill = FILLABLE_SHAPES.includes(shapeKind) ? normalizeShapeFill(value.fill) : null;
+    const closed = FILLABLE_SHAPES.includes(shapeKind);
+    const fill = closed ? normalizeShapeFill(value.fill) : null;
+    const rotation = closed ? normalizeRotation(value.rotation) : 0;
+    const apex = shapeKind === 'triangle' ? normalizeApex(value.apex) : 0.5;
     return {
       id: value.id,
       kind: shapeKind,
@@ -285,6 +292,8 @@ export function normalizeShapeObject(value: unknown): ShapeObject | null {
       start: { x: Math.min(start.x, end.x), y: Math.min(start.y, end.y) },
       end: { x: Math.max(start.x, end.x), y: Math.max(start.y, end.y) },
       ...(fill ? { fill } : {}),
+      ...(rotation ? { rotation } : {}),
+      ...(apex !== 0.5 ? { apex } : {}),
       ...(shapeKind === 'axes' && normalizeStep(value.step)
         ? { step: normalizeStep(value.step)! }
         : {}),
@@ -303,6 +312,15 @@ export function normalizeShapeObject(value: unknown): ShapeObject | null {
     ...(step && shapeKind === 'numberLine' ? { step } : {}),
     ...zOf(value),
   };
+}
+
+/** Degrees from 0 up to 360, to a tenth; 0 for anything that isn't a number. */
+export function normalizeRotation(value: unknown): number {
+  if (!isFiniteNumber(value)) return 0;
+  return (Math.round((((value % 360) + 360) % 360) * 10) / 10) % 360;
+}
+function normalizeApex(value: unknown): number {
+  return isFiniteNumber(value) && value >= 0 && value <= 1 ? Math.round(value * 1000) / 1000 : 0.5;
 }
 
 function normalizeStep(value: unknown): number | null {
