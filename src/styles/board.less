@@ -1380,6 +1380,14 @@ html.has-iro .color-popup-card{
   background:var(--canvas-bg);
   transform:translate(-50%, -50%);
 }
+/* Round handles: turn a closed shape (outside its edge), and slide a triangle's top point. */
+.object-selection-handle.is-rotate,
+.object-selection-handle.is-apex {
+  width:14px;
+  height:14px;
+  border-radius:50%;
+}
+.object-selection-handle.is-rotate { background:var(--btn-fg); }
 .object-selection-actions {
   position:fixed;
   z-index:30;

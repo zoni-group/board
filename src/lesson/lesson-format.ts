@@ -4,6 +4,8 @@
  * chatbots live in `public/llms.txt`, which tests keep in step with these limits.
  */
 
+import { normalizeRotation } from '../board/model.ts';
+
 export const LESSON_FORMAT = 'zoni-lesson';
 export const LESSON_VERSION = 1;
 export const LESSON_LIMITS = {
@@ -51,6 +53,7 @@ export const SHAPE_NAMES = [
   'rectangle',
   'ellipse',
   'triangle',
+  'rightTriangle',
   'speechBubble',
   'line',
   'arrow',
@@ -87,6 +90,8 @@ export type LessonBlock =
         size: LessonSize;
         color: ColorName;
         fill: (typeof FILLS)[number];
+        /** Degrees clockwise; 0 is upright. Lines and arrows ignore it. */
+        rotation: number;
       }[];
     }
   | {
@@ -444,12 +449,16 @@ function parseBlock(
           const at = `${path}.items[${index}]`;
           const source = isRecord(item) ? item : {};
           if (!isRecord(item)) problems.add(at, 'lessonNotObject');
+          const given = source.rotation ?? 0,
+            rotation = number(given);
+          if (rotation === null) problems.add(`${at}.rotation`, 'lessonNotNumber');
           return {
             shape: choice(source.shape, `${at}.shape`, SHAPE_NAMES, null, problems) ?? 'rectangle',
             label: text(source.label, `${at}.label`, LESSON_LIMITS.label, problems),
             size: choice(source.size, `${at}.size`, SIZES, 'medium', problems),
             color: choice(source.color, `${at}.color`, COLOR_NAMES, 'graphite', problems),
             fill: choice(source.fill, `${at}.fill`, FILLS, 'none', problems),
+            rotation: normalizeRotation(rotation),
           };
         }
       );

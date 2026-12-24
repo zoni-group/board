@@ -114,12 +114,21 @@
                 "required": ["shape"],
                 "properties": {
                   "shape": {
-                    "enum": ["rectangle", "ellipse", "triangle", "speechBubble", "line", "arrow"]
+                    "enum": [
+                      "rectangle",
+                      "ellipse",
+                      "triangle",
+                      "rightTriangle",
+                      "speechBubble",
+                      "line",
+                      "arrow"
+                    ]
                   },
                   "label": { "$ref": "#/$defs/label" },
                   "size": { "$ref": "#/$defs/size" },
                   "color": { "$ref": "#/$defs/color" },
-                  "fill": { "enum": ["none", "light", "solid"] }
+                  "fill": { "enum": ["none", "light", "solid"] },
+                  "rotation": { "type": "number", "minimum": 0, "maximum": 359 }
                 }
               }
             }

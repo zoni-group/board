@@ -1,0 +1,122 @@
+{
+  "format": "zoni-lesson",
+  "version": 1,
+  "title": "Maths: Types of triangles",
+  "pages": [
+    {
+      "title": "Types of triangles",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "By the end you can:",
+          "bold": true
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "recognise a **right-angled** triangle, even when it is turned",
+            "find the **hypotenuse**",
+            "find a missing angle"
+          ]
+        },
+        {
+          "type": "shapes",
+          "items": [
+            {
+              "shape": "triangle",
+              "label": "isosceles",
+              "color": "blue",
+              "fill": "light"
+            },
+            {
+              "shape": "rightTriangle",
+              "label": "right",
+              "color": "green",
+              "fill": "light"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Turned, but still right-angled",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Turning a shape does **not** change its angles. The ==hypotenuse== is always opposite the right angle."
+        },
+        {
+          "type": "shapes",
+          "items": [
+            {
+              "shape": "rightTriangle",
+              "label": "A",
+              "color": "green"
+            },
+            {
+              "shape": "rightTriangle",
+              "label": "B",
+              "color": "green",
+              "rotation": 90
+            },
+            {
+              "shape": "rightTriangle",
+              "label": "C",
+              "color": "green",
+              "rotation": 180
+            },
+            {
+              "shape": "rightTriangle",
+              "label": "D",
+              "color": "green",
+              "rotation": 45
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Your turn",
+      "blocks": [
+        {
+          "type": "shapes",
+          "items": [
+            {
+              "shape": "triangle",
+              "label": "1",
+              "color": "amber",
+              "rotation": 180
+            },
+            {
+              "shape": "rightTriangle",
+              "label": "2",
+              "color": "amber",
+              "rotation": 270
+            },
+            {
+              "shape": "rectangle",
+              "label": "3",
+              "color": "amber",
+              "rotation": 30
+            }
+          ]
+        },
+        {
+          "type": "bullets",
+          "numbered": true,
+          "items": [
+            "The right-angled triangle is number {{2}}.",
+            "The angles of a triangle add up to {{180}}°.",
+            "A right angle is {{90}}°.",
+            "Two angles are 90° and 35°. The third is {{55}}°."
+          ]
+        },
+        {
+          "type": "space",
+          "label": "Draw a right-angled triangle and mark its hypotenuse.",
+          "lines": 3
+        }
+      ]
+    }
+  ]
+}

@@ -1,17 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import { cloneCommand, normalizeCommand, normalizeShapeObject } from '../../src/board/model.ts';
 import {
+  APEX_HANDLE,
+  ROTATE_HANDLE,
   alignToGrid,
+  apexHandle,
   arrowWings,
   constrainedEnd,
   drawShape,
+  growBox,
   hitShape,
   hitShapeHandle,
   intersectsShape,
   isBox,
   isFillable,
+  resizeBox,
   resolveShapes,
+  rotateBy,
+  rotateHandle,
+  rotateTo,
   shapeBounds,
+  shapeHandles,
+  slideApex,
 } from '../../src/board/shapes.ts';
 import { createBoardScene, createDrawingCanvas } from '../../src/board/scene-renderer.ts';
 import { textObject } from '../helpers/text-fixture.js';
@@ -300,5 +310,100 @@ describe('axes arrows', () => {
       { x: 134, y: 245.6 },
     ])
       expect(hitShape(axes, tip, 1)).toBe(true);
+  });
+});
+
+describe('turned shapes and right-angled triangles', () => {
+  const view = { zoom: 1, visible: { x: -500, y: -500, width: 1000, height: 1000 } };
+  const near = (point, x, y) => {
+    expect(point.x).toBeCloseTo(x);
+    expect(point.y).toBeCloseTo(y);
+  };
+  it('keeps valid rotation and apex values, and leaves defaults and bad ones out', () => {
+    const read = (overrides) => normalizeShapeObject(shape({ kind: 'triangle', ...overrides }));
+    expect(read({ rotation: -90, apex: 1 })).toMatchObject({ rotation: 270, apex: 1 });
+    expect(read({ rotation: 30.04 }).rotation).toBe(30);
+    for (const rotation of [0, 360, 359.99, NaN, '30', null])
+      expect(read({ rotation })).not.toHaveProperty('rotation');
+    for (const apex of [0.5, -1, 2, NaN, '0', null])
+      expect(read({ apex })).not.toHaveProperty('apex');
+    expect(read({ kind: 'rectangle', apex: 0 })).not.toHaveProperty('apex');
+    for (const kind of ['line', 'arrow', 'numberLine', 'axes'])
+      expect(read({ kind, rotation: 30 })).not.toHaveProperty('rotation');
+  });
+  it('taps, erases and measures a shape where it is drawn', () => {
+    const upright = shape({ rotation: 90 });
+    expect(shapeBounds(upright).width).toBeCloseTo(64);
+    expect(shapeBounds(upright).height).toBeCloseTo(104);
+    expect(hitShape(upright, { x: 0, y: 45 }, 1)).toBe(true);
+    expect(hitShape(upright, { x: 45, y: 0 }, 1)).toBe(false);
+    const at = (x, y) => intersectsShape(upright, { x, y }, { x, y }, 2);
+    expect(at(0, 50)).toBe(true);
+    expect(at(50, 0)).toBe(false);
+    const ellipse = shape({ kind: 'ellipse', rotation: 90 });
+    expect(shapeBounds(ellipse).height).toBeCloseTo(104);
+    expect(hitShape(ellipse, { x: 0, y: 45 }, 1)).toBe(true);
+    expect(hitShape(ellipse, { x: 45, y: 0 }, 1)).toBe(false);
+  });
+  it('makes a right angle at either end of the base', () => {
+    const left = shape({ kind: 'triangle', apex: 0 });
+    near(apexHandle(left), -50, -30);
+    expect(hitShape(left, { x: -45, y: -10 }, 1)).toBe(true);
+    expect(hitShape(left, { x: 40, y: -10 }, 1)).toBe(false);
+    near(apexHandle(shape({ kind: 'triangle', apex: 1 })), 50, -30);
+  });
+  it('slides the point, sticking at the ends and the middle, also when turned', () => {
+    const triangle = shape({ kind: 'triangle' });
+    const slide = (x) => slideApex(triangle, { x, y: 200 }, 10).apex;
+    expect([slide(-300), slide(-43), slide(4), slide(47), slide(300)]).toEqual([0, 0, 0.5, 1, 1]);
+    expect(slide(25)).toBeCloseTo(0.75);
+    // Turned a quarter, the triangle's own right points down.
+    expect(slideApex({ ...triangle, rotation: 90 }, { x: 0, y: 48 }, 10).apex).toBe(1);
+  });
+  it('turns with the pointer, sticking every 15 degrees; Shift allows nothing else', () => {
+    const turned = (x, y, constrain = false) =>
+      rotateBy(shape(), { x: 0, y: -60 }, { x, y }, constrain).rotation;
+    expect(turned(60, 0)).toBe(90);
+    expect(turned(-60, 0)).toBe(270);
+    expect(rotateTo(shape(), 47, false).rotation).toBe(45);
+    expect(rotateTo(shape(), 52, false).rotation).toBe(52);
+    expect(rotateTo(shape(), 52, true).rotation).toBe(45);
+    expect(rotateTo(shape(), -15, true).rotation).toBe(345);
+  });
+  it.each([0, 1, 2, 3])('keeps the corner opposite %i still while resizing a turned shape', (i) => {
+    const before = shape({ rotation: 30 });
+    const opposite = shapeHandles(before)[(i + 2) % 4],
+      corner = shapeHandles(before)[i];
+    const to = { x: corner.x * 1.5, y: corner.y * 1.5 };
+    const after = normalizeShapeObject(resizeBox(before, i, to, false));
+    near(shapeHandles(after)[(i + 2) % 4], opposite.x, opposite.y);
+    near(shapeHandles(after)[i], to.x, to.y);
+    expect(after.rotation).toBe(30);
+  });
+  it('grows along its own sides with the keyboard', () => {
+    const before = shape({ rotation: 90 });
+    const after = growBox(before, { x: 10, y: 0 });
+    expect(after.end.x - after.start.x).toBeCloseTo(110);
+    expect(after.end.y - after.start.y).toBeCloseTo(60);
+    near(shapeHandles(after)[0], shapeHandles(before)[0].x, shapeHandles(before)[0].y);
+  });
+  it('puts the rotate handle outside the top edge, or below when that is out of view', () => {
+    near(rotateHandle(shape(), view), 0, -58);
+    near(rotateHandle(shape(), { ...view, zoom: 2 }), 0, -44);
+    near(rotateHandle(shape({ rotation: 90 }), view), 58, 0);
+    const cut = { zoom: 1, visible: { x: -500, y: -40, width: 1000, height: 1000 } };
+    near(rotateHandle(shape(), cut), 0, 58);
+    // In view, but without room for the action bar above it.
+    const tight = { zoom: 1, visible: { x: -500, y: -110, width: 1000, height: 1000 } };
+    near(rotateHandle(shape(), tight), 0, 58);
+    expect(rotateHandle(shape({ kind: 'axes' }), view)).toBeNull();
+    expect(rotateHandle(shape({ kind: 'line' }), view)).toBeNull();
+  });
+  it('picks the round handles, and the point over the corner it shares', () => {
+    const triangle = shape({ kind: 'triangle', apex: 0 });
+    expect(hitShapeHandle(triangle, { x: 0, y: -58 }, 10, view)).toBe(ROTATE_HANDLE);
+    expect(hitShapeHandle(triangle, { x: -50, y: -30 }, 10, view)).toBe(APEX_HANDLE);
+    expect(hitShapeHandle(triangle, { x: 50, y: 30 }, 10, view)).toBe(2);
+    expect(hitShapeHandle(triangle, { x: 0, y: 0 }, 22, view)).toBe(-1);
   });
 });

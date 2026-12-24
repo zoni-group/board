@@ -202,7 +202,9 @@ const english = {
   fillLight: 'Light',
   fillSolid: 'Solid',
   shapeHint: 'Drag to draw · Shift for equal sides or 45° · Tap a shape to select',
-  selectedShape: 'Selected shape · Drag to move · Handles resize',
+  selectedShape: 'Selected shape · Drag to move · Handles resize · Round handles turn or reshape',
+  rotateHint: 'Turn the shape · Sticks every 15° · Keys [ and ]',
+  apexHint: 'Slide the top point · Left or right makes a right angle',
   shapeSaveFailed: 'Could not save shapes on this device. Keep this page open to retry.',
   text: 'Text',
   moveText: 'Move',
@@ -529,7 +531,9 @@ const translations = {
     fillSolid: 'Sólido',
     shapeHint: 'Arrastra para dibujar · Mayús para lados iguales o 45° · Toca para seleccionar',
     selectedShape:
-      'Forma seleccionada · Arrastra para mover · Usa los controles para redimensionar',
+      'Forma seleccionada · Arrastra para mover · Controles para redimensionar; los redondos giran o cambian la forma',
+    rotateHint: 'Gira la forma · Se ajusta cada 15° · Teclas [ y ]',
+    apexHint: 'Desliza la punta · A la izquierda o derecha forma un ángulo recto',
     shapeSaveFailed:
       'No se pudieron guardar las formas. Mantén esta página abierta para reintentar.',
     text: 'Texto',

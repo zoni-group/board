@@ -439,8 +439,11 @@ for (const [id, icon] of [
   let strokeSaveTimer = 0;
   let strokeSaveHeld = false;
   let savesRunning = 0;
-  // How many commands the open page had at the last save; strokes after that wait for a pause.
+  // How many of the open page's commands are known to be stored. It grows only once a save has
+  // succeeded, since closing the page can interrupt a save that has started.
   let persistedLength = 0;
+  // Tells the newest save of the open page from older ones, whose history may since be undone.
+  let newestSave = 0;
   // The history length up to which waiting strokes were kept in localStorage, if they were.
   let keptLength: number | null = null;
   let scene: BoardScene | null = null;
@@ -851,13 +854,16 @@ for (const [id, icon] of [
     }
     const session = boardSession,
       length = commandHistory.length;
-    persistedLength = length;
+    // An undo can leave fewer commands than were stored.
+    persistedLength = Math.min(persistedLength, length);
+    const save = ++newestSave;
     session.update({ ...drawingState(), viewport, ...pagesState() });
     savesRunning++;
     syncSaving();
     return session
       .save()
       .then((ok) => {
+        if (ok && save === newestSave) persistedLength = length;
         // Strokes kept for a page that closed are now stored, so they must not come back.
         if (ok && keptLength !== null && length >= keptLength && session === boardSession) {
           forgetUnsavedStrokes(session.record.id);
@@ -891,11 +897,12 @@ for (const [id, icon] of [
     if (strokeSaveTimer || strokeSaveHeld) void queueBoardPersistence();
   }
   /**
-   * The page is hidden or closing: a save started now may never finish, so the waiting strokes
-   * are also kept in localStorage, which is written at once. The next open adds them back.
+   * The page is hidden or closing: a save started now, or still running, may never finish, so
+   * the strokes not stored yet are also kept in localStorage, which is written at once. The
+   * next open adds them back.
    */
   function keepWaitingStrokes() {
-    if (!(strokeSaveTimer || strokeSaveHeld) || !boardSession) return;
+    if (!boardSession) return;
     if (
       keepUnsavedStrokes(
         boardSession.record.id,
@@ -916,6 +923,7 @@ for (const [id, icon] of [
     redoHistory.splice(0, redoHistory.length, ...page.redoCommands.map(cloneCommand));
     viewport = page.viewport ? structuredClone(page.viewport) : initialViewport(boardSize());
     persistedLength = commandHistory.length;
+    newestSave++;
     resetScene();
   }
   /** Leaves the open page: finishes the active tool and keeps its drawing, history and view. */

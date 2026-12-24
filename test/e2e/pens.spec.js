@@ -417,3 +417,41 @@ test('strokes survive a reload right after they are drawn', async ({ page }) => 
   await reload();
   expect(await commands(page)).toHaveLength(4);
 });
+
+test('a stroke survives a reload that interrupts its save', async ({ page }) => {
+  const boards = page.locator('#boards');
+  await selectPen(page);
+  await page.locator('#pad').click({ position: { x: 120, y: 120 } });
+  await expect(boards).not.toHaveAttribute('data-saving', '');
+  // Another transaction holds the boards, so the next save starts but can't finish.
+  await page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('zoni-board-library');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const store = db.transaction('boards', 'readwrite').objectStore('boards');
+    await new Promise((resolve) => {
+      const hold = () => {
+        store.count().onsuccess = hold;
+        resolve();
+      };
+      store.count().onsuccess = hold;
+    });
+    const { transaction } = IDBDatabase.prototype;
+    IDBDatabase.prototype.transaction = function (stores, mode, ...rest) {
+      if (mode === 'readwrite' && [stores].flat().includes('boards'))
+        window.boardSaveStarted = true;
+      return transaction.call(this, stores, mode, ...rest);
+    };
+  });
+  await page.locator('#pad').click({ position: { x: 160, y: 200 } });
+  await page.waitForFunction(() => window.boardSaveStarted);
+  await page.reload();
+  await expect(boards).toBeEnabled();
+  expect(await commands(page)).toHaveLength(2);
+  // Added back once only.
+  await page.reload();
+  await expect(boards).toBeEnabled();
+  expect(await commands(page)).toHaveLength(2);
+});
