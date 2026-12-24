@@ -60,6 +60,24 @@ describe('strokes kept while a page closes', () => {
     expect(takeUnsavedStrokes('board', 'page', [pen('x')])).toEqual([]);
   });
 
+  it('gives back only the strokes a save that landed later did not store', () => {
+    const drawn = [pen('a'), pen('b'), pen('c')];
+    keepUnsavedStrokes('board', 'page', drawn, 1);
+    expect(takeUnsavedStrokes('board', 'page', drawn.slice(0, 2))).toEqual([pen('c')]);
+    keepUnsavedStrokes('board', 'page', drawn, 1);
+    expect(takeUnsavedStrokes('board', 'page', [pen('a'), pen('x')])).toEqual([]);
+    keepUnsavedStrokes('board', 'page', drawn, 1);
+    expect(takeUnsavedStrokes('board', 'page', [...drawn, pen('d')])).toEqual([]);
+  });
+
+  it('keeps the strokes after an unsaved change of another kind, for when that one landed', () => {
+    const history = [pen('a'), { type: 'clear' }, pen('b')];
+    expect(keepUnsavedStrokes('board', 'page', history, 1)).toBe(true);
+    expect(takeUnsavedStrokes('board', 'page', history.slice(0, 2))).toEqual([pen('b')]);
+    keepUnsavedStrokes('board', 'page', history, 1);
+    expect(takeUnsavedStrokes('board', 'page', history.slice(0, 1))).toEqual([]);
+  });
+
   it('forgets them after a save', () => {
     keepUnsavedStrokes('board', 'page', [pen('a')], 0);
     forgetUnsavedStrokes('board');
