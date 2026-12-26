@@ -619,6 +619,7 @@ Large libraries can be exported one board at a time.
 
 ## Automation
 
-- [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs `npm ci`, `npm run lint`, `npm test`, `npm run build`, and Playwright browser tests on pushes and pull requests
-- [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) builds `dist/` with Node 24 and deploys GitHub Pages on pushes to `main` or manual dispatch
+- [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs `npm ci`, `npm run lint`, `npm test`, `npm run build`, and Playwright browser tests on pull requests and on pushes to branches other than `main`
+- [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) runs on pushes to `main` or manual dispatch: it runs the same CI checks first and, only if they pass, builds `dist/` and deploys GitHub Pages
+- both workflows use the Node version in [`.nvmrc`](.nvmrc)
 - custom-domain deploys still require the repository's GitHub Pages custom domain setting and a DNS `CNAME` for `board.zoni.edu`

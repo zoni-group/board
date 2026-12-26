@@ -7,6 +7,8 @@ export default mergeConfig(
     test: {
       include: ['test/unit/**/*.test.js', 'test/smoke/**/*.test.js'],
       environment: 'jsdom',
+      // Node's own web storage hides jsdom's localStorage from the tests.
+      execArgv: ['--no-experimental-webstorage'],
       testTimeout: 20000,
       environmentOptions: {
         jsdom: {
