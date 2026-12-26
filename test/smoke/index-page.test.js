@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { bootHtmlPage, expectPageSeo, flushTasks } from '../helpers/page-smoke.js';
 
@@ -61,6 +63,15 @@ describe('index.html smoke', () => {
     vi.resetModules();
     await bootHtmlPage('index.html');
   });
+
+  it.each(['meta[property="og:image"]', 'meta[name="twitter:image"]'])(
+    'points %s at an image that ships with the site',
+    (selector) => {
+      const url = new URL(document.querySelector(selector).content);
+      expect(url.origin).toBe('https://board.zoni.edu');
+      expect(existsSync(resolve('public', url.pathname.slice(1)))).toBe(true);
+    }
+  );
 
   it('boots the board page as a local-only drawing app', async () => {
     await import('../../src/board/board.ts');

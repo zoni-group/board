@@ -28,6 +28,7 @@ public/geo/ansv_cameras_compact.kdbush
 *PROJECT_STRUCTURE.md
 *AGENTS.md
 *.Makefile
+*Zone.Identifier
 
 playwright-report/
 test-results/

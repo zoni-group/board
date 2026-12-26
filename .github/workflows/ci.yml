@@ -1,8 +1,11 @@
 name: CI
 
 on:
+  # Pushes to main run these checks through deploy.yml, which waits for them.
   push:
+    branches-ignore: [main]
   pull_request:
+  workflow_call:
 
 jobs:
   verify:
@@ -14,7 +17,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v6
         with:
-          node-version: 24
+          node-version-file: .nvmrc
           cache: npm
 
       - name: Install

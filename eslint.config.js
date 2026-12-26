@@ -23,7 +23,6 @@ export default [
       'playwright-report/**',
       'node_modules/**',
       'public/geo/**',
-      '**/*.Zone.Identifier',
     ],
   },
   js.configs.recommended,
